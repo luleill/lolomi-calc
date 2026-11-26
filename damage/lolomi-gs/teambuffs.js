@@ -817,11 +817,17 @@ let TeamBuff = [
     // 天赋E 减抗13级45，10级36
     // 2命 hydro水系加45生命  pyro火系加45攻击 geo岩系50增伤 cryo冰系60爆伤
     // 4命 普攻/重击/下落基础值增伤
+    // 专武岩峰巡歌：默认叠满，精五51.2/精一25.6元素增伤
     data: {
       kx: ({ params }) => params.Xilonen_best ? 45 : (params.Xilonen_mid || params.Xilonen_low) ? 36 : 0,
       hpPct: ({ params }) => (params.Xilonen_hydro && (params.Xilonen_best || params.Xilonen_mid)) ? 45 : 0,
       atkPct: ({ params }) => (params.Xilonen_pyro && (params.Xilonen_best || params.Xilonen_mid)) ? 45 : 0,
-      dmg: ({ params, element }) => (element === '岩' && (params.Xilonen_best || params.Xilonen_mid)) ? 50 : 0,
+      dmg: ({ params, element }) => {
+        let v = (element === '岩' && (params.Xilonen_best || params.Xilonen_mid)) ? 50 : 0
+        if (params.Xilonen_best) v += 51.2
+        else if (params.Xilonen_mid) v += 25.6
+        return v
+      },
       cdmg: ({ params }) => (params.Xilonen_cryo && (params.Xilonen_best || params.Xilonen_mid)) ? 60 : 0,
       aPlus: LIMITED_PLUS.Xilonen.plus,
       a2Plus: LIMITED_PLUS.Xilonen.plus,
@@ -911,6 +917,14 @@ let TeamBuff = [
       atkPlus: 810,
       atkPct: ({ params }) => params.Iansan_best ? 94 : params.Iansan_mid ? 62 : params.Iansan_low ? 30 : 0,
       dmg: 25,
+    }
+  },
+  {
+    check: ({ params }) => params.Ororon_low || params.Ororon_mid || params.Ororon_best,
+    title: '欧洛伦',
+    // 6命：显象超感触发后场上角色攻击力+10%，默认满层3层30%
+    data: {
+      atkPct: 30,
     }
   },
   {
