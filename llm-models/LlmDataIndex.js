@@ -291,23 +291,18 @@ let LlmDataIndex = {
     }
 
     // 处理武器buff标题
-    const origTitleOf = new WeakMap()
     const origAffixBuffs = Weapon.prototype.getWeaponAffixBuffs
     Weapon.prototype.getWeaponAffixBuffs = function (...args) {
-      lodash.forEach(this.getWeaponBuffs(), (ds) => {
-        if (ds && lodash.isFunction(ds.title) && !origTitleOf.has(ds)) {
-          origTitleOf.set(ds, ds.title)
-        }
-      })
-      const ret = origAffixBuffs.apply(this, args)
       const name = this.name
-      lodash.forEach(ret, (ds) => {
-        const origTitle = origTitleOf.get(ds)
-        if (origTitle) {
-          ds.title = (d) => `${name}：${origTitle(d)}`
+      lodash.forEach(this.getWeaponBuffs(), (ds) => {
+        if (ds && lodash.isFunction(ds.title) && !ds.title._llmTitle) {
+          const origTitle = ds.title
+          const wrapped = (d) => `${name}：${origTitle(d)}`
+          wrapped._llmTitle = true
+          ds.title = wrapped
         }
       })
-      return ret
+      return origAffixBuffs.apply(this, args)
     }
 
     const origImg = Object.getOwnPropertyDescriptor(Weapon.prototype, 'img').get
