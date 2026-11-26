@@ -98,7 +98,14 @@ export class LlmWeapon {
         return true
       }
 
-      if (!/：/.test(ds.title)) {
+      if (lodash.isFunction(ds.title)) {
+        if (!ds.title._llmTitle) {
+          const origTitle = ds.title
+          const wrapped = (d) => `${self.name}：${origTitle(d)}`
+          wrapped._llmTitle = true
+          ds.title = wrapped
+        }
+      } else if (!/：/.test(ds.title)) {
         ds.title = `${self.name}：${ds.title}`
       }
       ds.data = ds.data || {}
