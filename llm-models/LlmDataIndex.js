@@ -225,21 +225,24 @@ let LlmDataIndex = {
     }
     LlmDataIndex._charPatched = true
 
-    const miaoRoot = Data.getRoot('miao')
     const llmChar = (name, f) => `${pluginRoot}/${resPath}/character/${name}/${f}`
     const relChar = (name, f) => `../../${pluginName}/${resPath}/character/${name}/${f}`
 
+    // 角色数据优先 lolomi 侧，缺失或无效时回退 miao
     const origGetDetail = Character.prototype.getDetail
     Character.prototype.getDetail = function () {
-      let ret = origGetDetail.call(this)
-      if ((!ret || !ret.attr) && this.isGs && !this.isTraveler && this.name && fs.existsSync(llmChar(this.name, 'data.json'))) {
-        ret = Data.readJSON(`${resPath}/character/${this.name}/data.json`, pluginName)
+      if (this.meta?._detail) {
+        return this.meta._detail
+      }
+      if (this.isGs && !this.isTraveler && !this.isCustom && this.name && fs.existsSync(llmChar(this.name, 'data.json'))) {
+        let ret = Data.readJSON(`${resPath}/character/${this.name}/data.json`, pluginName)
         if (ret && ret.attr) {
           this.meta = this.meta || {}
           this.meta._detail = ret
+          return ret
         }
       }
-      return ret
+      return origGetDetail.call(this)
     }
 
     const origGetImgs = CharImg.getImgs
@@ -249,7 +252,7 @@ let LlmDataIndex = {
       lodash.forEach(imgs, (v, k) => {
         if (lodash.isString(v) && v.startsWith(prefix)) {
           let sub = v.slice(prefix.length)
-          if (!fs.existsSync(`${miaoRoot}resources${v}`) && fs.existsSync(llmChar(name, sub))) {
+          if (fs.existsSync(llmChar(name, sub))) {
             imgs[k] = relChar(name, sub)
           }
         }
@@ -264,30 +267,31 @@ let LlmDataIndex = {
     }
     LlmDataIndex._weaponPatched = true
 
-    const miaoRoot = Data.getRoot('miao')
-    const miaoFile = (w, f) => `${miaoRoot}resources/meta-gs/weapon/${w.type}/${w.name}/${f}`
     const llmFile = (w, f) => `${pluginRoot}/${resPath}/weapon/${w.type}/${w.name}/${f}`
     const relFile = (w, f) => `../../${pluginName}/${resPath}/weapon/${w.type}/${w.name}/${f}`
-    const iconCache = {}
-    const useLlmIcon = (w) => {
-      let key = `${w.type}/${w.name}`
-      if (lodash.isUndefined(iconCache[key])) {
-        iconCache[key] = !!(w.isGs && w.type && w.name &&
-          !fs.existsSync(miaoFile(w, 'icon.webp')) && fs.existsSync(llmFile(w, 'icon.webp')))
+    const fileCache = {}
+    const llmHas = (w, f) => {
+      let key = `${w.type}/${w.name}/${f}`
+      if (lodash.isUndefined(fileCache[key])) {
+        fileCache[key] = !!(w.isGs && w.type && w.name && fs.existsSync(llmFile(w, f)))
       }
-      return iconCache[key]
+      return fileCache[key]
     }
 
+    // 武器优先 lolomi 侧，缺失或无效时回退 miao
     const origGetDetail = Weapon.prototype.getDetail
     Weapon.prototype.getDetail = function () {
-      let ret = origGetDetail.call(this)
-      if ((!ret || !ret.attr) && this.isGs && this.type && this.name && fs.existsSync(llmFile(this, 'data.json'))) {
-        ret = Data.readJSON(`${resPath}/weapon/${this.type}/${this.name}/data.json`, pluginName)
-        if (ret) {
+      if (this._detail) {
+        return this._detail
+      }
+      if (llmHas(this, 'data.json')) {
+        let ret = Data.readJSON(`${resPath}/weapon/${this.type}/${this.name}/data.json`, pluginName)
+        if (ret && ret.attr) {
           this._detail = ret
+          return ret
         }
       }
-      return ret
+      return origGetDetail.call(this)
     }
 
     // 处理武器buff标题
@@ -308,19 +312,18 @@ let LlmDataIndex = {
     const origImg = Object.getOwnPropertyDescriptor(Weapon.prototype, 'img').get
     Object.defineProperty(Weapon.prototype, 'img', {
       get () {
-        return useLlmIcon(this) ? relFile(this, 'icon.webp') : origImg.call(this)
+        return llmHas(this, 'icon.webp') ? relFile(this, 'icon.webp') : origImg.call(this)
       }
     })
     const origImgs = Object.getOwnPropertyDescriptor(Weapon.prototype, 'imgs').get
     Object.defineProperty(Weapon.prototype, 'imgs', {
       get () {
-        if (!useLlmIcon(this)) {
-          return origImgs.call(this)
-        }
+        const orig = origImgs.call(this)
+        const pick = (f, k) => llmHas(this, f) ? relFile(this, f) : orig[k]
         return {
-          icon: relFile(this, 'icon.webp'),
-          icon2: relFile(this, 'awaken.webp'),
-          gacha: relFile(this, 'gacha.webp')
+          icon: pick('icon.webp', 'icon'),
+          icon2: pick('awaken.webp', 'icon2'),
+          gacha: pick('gacha.webp', 'gacha')
         }
       }
     })
@@ -451,7 +454,7 @@ let LlmDataIndex = {
   },
 
   /**
-   * 圣遗物图标回退：miao 还没有添加新圣遗物套装时，指向 lolomi 侧
+   * 圣遗物图标：优先 lolomi 侧，lolomi 没有的图回退 miao
    */
   patchArtiFallback () {
     if (LlmDataIndex._artiPatched) {
@@ -459,13 +462,11 @@ let LlmDataIndex = {
     }
     LlmDataIndex._artiPatched = true
 
-    const miaoRoot = Data.getRoot('miao')
     const iconCache = {}
     const useLlmIcon = (arti) => {
       let key = `${arti.setName}/${arti.idx}`
       if (lodash.isUndefined(iconCache[key])) {
         iconCache[key] = !!(arti.isGs && arti.setName && arti.idx &&
-          !fs.existsSync(`${miaoRoot}resources/meta-gs/artifact/imgs/${key}.webp`) &&
           fs.existsSync(`${pluginRoot}/${resPath}/artifact/imgs/${key}.webp`))
       }
       return iconCache[key]
