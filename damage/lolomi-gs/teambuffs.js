@@ -1314,4 +1314,4 @@ TeamBuff.forEach(b => {
   }
 })
 
-export { TeamBuff, LIMITED_PLUS, makeAutoTitle }
+export { TeamBuff, LIMITED_PLUS, makeAutoTitle, hexenCount }
