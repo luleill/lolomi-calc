@@ -12,6 +12,7 @@ import ConsCompare from './Constellation.js'
 import LlmDataIndex from '../llm-models/LlmDataIndex.js'
 import ProfileDmgLite from '../llm-models/ProfileDmgLite.js'
 import { patchMiaoDynamic } from '../llm-models/MiaoDynamicCompat.js'
+import { patchMiaoPanelFont } from './PanelFont.js'
 import fs from 'node:fs'
 
 const basePath = process.cwd()
@@ -52,6 +53,8 @@ const Start = {
       })
     // 如果回落miao计算框架，传入lolomi的新加参数
     patchMiaoDynamic()
+    // 生僻字补字
+    patchMiaoPanelFont()
     this.setConsCalc()
     this.startMonitoring()
   },
