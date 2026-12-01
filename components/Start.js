@@ -41,6 +41,15 @@ const Start = {
     this.setupRankBlacklist()
     this.setupDataSourceName()
     this.setupRuleGuard()
+    import('./WebPanel.js')
+      .then(m => m.startWebPanel())
+      .catch(e => {
+        if (e && e.code === 'ERR_MODULE_NOT_FOUND') {
+          logger.debug('[lolomi-calc] 未部署桥接，跳过')
+        } else {
+          logger.warn(`[lolomi-calc] WebPanel 启动失败: ${e?.message || e}`)
+        }
+      })
     // 如果回落miao计算框架，传入lolomi的新加参数
     patchMiaoDynamic()
     this.setConsCalc()

@@ -29,11 +29,13 @@ export default function (step, staticStep) {
       }
     },
     千岩古剑: {
-      title: '四璃月角色提升攻击力[atkPct]%及暴击率[cpct]%',
-      buffCount: 4,
-      refine: {
-        atkPct: step(3, 1),
-        cpct: step(3, 1)
+      // 每层加攻击 step(7,1)，加暴击 step(3,1)，至多4层
+      // 默认队伍三名璃月角色，按三层特效算
+      // 璃月人数（含装备者本人）传 liyue_count 覆盖
+      title: ({ params }) => `${Math.max(1, Math.min(4, Math.floor(Number(params.liyue_count ?? 3))))}名璃月角色提升[atkPct]%攻击力和[cpct]%暴击率`,
+      data: {
+        atkPct: ({ params, refine }) => Math.max(1, Math.min(4, Math.floor(Number(params.liyue_count ?? 3)))) * step(7, 1)[refine],
+        cpct: ({ params, refine }) => Math.max(1, Math.min(4, Math.floor(Number(params.liyue_count ?? 3)))) * step(3, 1)[refine]
       }
     },
     雨裁: {
@@ -142,14 +144,17 @@ export default function (step, staticStep) {
       }
     },
     苇海信标: [{
+      // 加攻为两层特效，元素战技命中一层，受到伤害一层
+      // 默认吃满，特殊情况不会受到伤害传 noBeaconHurt：true
       title: '元素战技命中敌人并受伤害后提升攻击力[atkPct]%',
-      refine: {
-        atkPct: step(40)
+      data: {
+        atkPct: ({ params, refine }) => params.noBeaconHurt ? step(20)[refine] : step(40)[refine]
       }
     }, {
+      // 带护盾队友的队伍传 noBeaconHp：true
       title: '不处于护盾情况下提升生命值[hpPct]%',
-      refine: {
-        hpPct: step(32)
+      data: {
+        hpPct: ({ params, refine }) => params.noBeaconHp ? 0 : step(32)[refine]
       }
     }],
     浪影阔剑: {
@@ -188,10 +193,12 @@ export default function (step, staticStep) {
       }
     },
     山王长牙: [{
-      title: '满层时，元素战技与元素爆发伤害提升[eDmg]%',
-      refine: {
-        eDmg: step(10 * 6),
-        qDmg: step(10 * 6)
+      // 悬木祝赐默认按满层 6 层算
+      // 叠不满的角色传 fang_stacks 覆盖
+      title: ({ params }) => `${Math.max(0, Math.min(6, Math.floor(Number(params.fang_stacks ?? 6))))}层悬木祝赐：元素战技与爆发伤害提升[eDmg]%`,
+      data: {
+        eDmg: ({ params, refine }) => Math.max(0, Math.min(6, Math.floor(Number(params.fang_stacks ?? 6)))) * step(10, 2.5)[refine],
+        qDmg: ({ params, refine }) => Math.max(0, Math.min(6, Math.floor(Number(params.fang_stacks ?? 6)))) * step(10, 2.5)[refine]
       }
     }],
     撼地者: {
