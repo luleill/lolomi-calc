@@ -3,6 +3,9 @@
   <h2 style="margin: 0;">Miku Miku Beeeeeeeeam</h2>
 </div>
 
+# 新增网页版快捷计算查询
+https://lolomi.cn （浏览器打开即用，无需安装插件）
+
 # Yunzai目录下安装
 git clone --depth=1 https://gitee.com/land-route_lu/lolomi-calc.git ./plugins/lolomi-calc/
 
@@ -118,6 +121,7 @@ git clone --depth=1 https://gitee.com/land-route_lu/lolomi-calc.git ./plugins/lo
 - 瓦列里
 - 林尼
 - 欧洛伦
+- 嘉明
 - 安娜丝塔夏
 - 达妮卡
 
