@@ -167,7 +167,7 @@ export const details = applyStandardTeam([
     dmg: zibaiRotation
   }, {
     // 组队
-    title: ({ cons }) => `${teamConfig(cons, team_B, artifact_B, mainCharName).title}「灵驹飞踏」月结晶伤害`,
+    title: ({ cons }) => `${teamConfig(cons, team_B, artifact_B, mainCharName).title}「灵驹飞踏」月结晶`,
     params: ({cons, artis}) => ({
       ...teamConfig(cons, team_B, artifact_B).params, 
       spiritSteed: true, '月辉明光': artis?.['穹境示现之夜'] >= 4 ? 2 : 1  
@@ -181,7 +181,7 @@ export const details = applyStandardTeam([
     }),
     dmg: zibaiRotation
   }, {
-    title: ({ cons }) => `${teamConfig(cons, team_C, artifact_C, mainCharName).title}「灵驹飞踏」月结晶伤害`,
+    title: ({ cons }) => `${teamConfig(cons, team_C, artifact_C, mainCharName).title}「灵驹飞踏」月结晶`,
     params: ({cons, artis}) => ({
       ...teamConfig(cons, team_C, artifact_C).params, 
       spiritSteed: true, '月辉明光': artis?.['穹境示现之夜'] >= 4 ? 2 : 1  
@@ -195,7 +195,7 @@ export const details = applyStandardTeam([
     }),
     dmg: zibaiRotation
   }, {
-    title: ({ cons }) => `${teamConfig(cons, team, artifact_normalTotal, mainCharName).title}「灵驹飞踏」月结晶伤害`,
+    title: ({ cons }) => `${teamConfig(cons, team, artifact_normalTotal, mainCharName).title}「灵驹飞踏」月结晶`,
     params: ({cons, artis}) => ({
       ...teamConfig(cons, team, artifact_normalTotal).params, 
       spiritSteed: true, '月辉明光': artis?.['穹境示现之夜'] >= 4 ? 2 : 1 

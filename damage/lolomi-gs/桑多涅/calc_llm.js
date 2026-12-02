@@ -1,17 +1,14 @@
 import { TeamBuff, LIMITED_PLUS } from '../teambuffs.js'
-import { teamConfig, withStdTeam } from '../util.js'
+import { withStdTeam, teamDetail } from '../util.js'
 import { Config } from '#lolomi'
 
 const mainCharName = '桑多涅'
 
-const team = ['奥黛塔', '八重神子', '尼可']
-const artifact_normal = ['炉火', '天美']
+const team = ['奥黛塔', '米提亚', '沃雅妮莎']
+const artifact_normal = ['炉火', '千岩']
 
-const team_B = ['奥黛塔', '八重神子', '阿罗夏']
-const artifact_B = ['炉火']
-
-const team_C = ['奥黛塔', '八重神子', '迪奥娜']
-const artifact_C = ['炉火']
+const team_B = ['奥黛塔', '八重神子', '沃雅妮莎']
+const artifact_B = ['炉火', '千岩']
 
 const config = Config.getConfig('user', 'config')
 const applyStandardTeam = withStdTeam(mainCharName, team, artifact_normal, config,{cryo_two: true, tactic: 10, condense: 2, time: 15, ispower: true })
@@ -73,9 +70,9 @@ const calcRotation = (ds, calcApi) => {
     totalDmg += c4.dmg * c4Count
     totalAvg += c4.avg * c4Count
   }
-  // 尼可4命生效8次，取前8次攻击，基本都被普攻射线消耗，没多大提升
-  const nicolePlus = LIMITED_PLUS.Nicole.plus(ds)
-  if (nicolePlus) {
+  // 沃雅妮莎「十二弦的泪歌」限次25次
+  const vodyaPlus = LIMITED_PLUS.Vodyanitsa.plus({ ...ds, element: '冰' })
+  if (vodyaPlus) {
     const groups = []
     const full = Math.floor(eCount)
     for (let i = 0; i < full; i++) groups.push({ key: 'a2', n: 4 * loopsPerE }, { key: 'e', n: 1 })
@@ -84,7 +81,7 @@ const calcRotation = (ds, calcApi) => {
     if (cons >= 6) groups.push({ key: 'a2', n: 1 })
     groups.push({ key: 'q', n: 1 })
     const total = { a2: 4 * loopCount + (cons >= 6 ? 1 : 0), e: eCount, q: 1 }
-    let remain = LIMITED_PLUS.Nicole.limit
+    let remain = LIMITED_PLUS.Vodyanitsa.limit
     const covered = { a2: 0, e: 0, q: 0 }
     for (const g of groups) {
       if (remain <= 0) break
@@ -95,7 +92,7 @@ const calcRotation = (ds, calcApi) => {
     for (const key of ['a2', 'e', 'q']) {
       const plus = attr[key] ? attr[key].plus : 0
       if (!plus) continue
-      const ratio = nicolePlus * (total[key] - covered[key]) / plus
+      const ratio = vodyaPlus * (total[key] - covered[key]) / plus
       const unit = calcApi(0, key)
       totalDmg -= unit.dmg * ratio
       totalAvg -= unit.avg * ratio
@@ -165,70 +162,14 @@ export const details = applyStandardTeam([
     title: '站场15秒总伤',
     params: { tactic: 10, condense: 2, time: 15, ispower: true },
     dmg: (ds, calcApi) => calcRotation(ds, calcApi)
-  }, {
-    title: ({ cons }) => `${teamConfig(cons, team_B, artifact_B, mainCharName).title} 重击星超导`,
-    params: ({ cons }) => ({
-      ...teamConfig(cons, team_B, artifact_B).params,
-      cryo_two: true, condense: 3
-    }),
-    dmg: chargedAttackStar
-  }, {
-    title: ({ cons }) => `${teamConfig(cons, team_B, artifact_B, mainCharName).title} Q星超导`,
-    params: ({ cons }) => ({
-      ...teamConfig(cons, team_B, artifact_B).params,
-      cryo_two: true, tactic: 10
-    }),
-    dmg: qBeamStar
-  }, {
-    title: ({ cons }) => `${teamConfig(cons, team_B, artifact_B, mainCharName).title} 15秒总伤`,
-    params: ({ cons }) => ({
-      ...teamConfig(cons, team_B, artifact_B).params,
-      cryo_two: true, tactic: 10, condense: 2, time: 15, ispower: true
-    }),
-    dmg: (ds, calcApi) => calcRotation(ds, calcApi)
-  }, {
-    title: ({ cons }) => `${teamConfig(cons, team_C, artifact_C, mainCharName).title} 重击星超导`,
-    params: ({ cons }) => ({
-      ...teamConfig(cons, team_C, artifact_C).params,
-      cryo_two: true, condense: 3
-    }),
-    dmg: chargedAttackStar
-  }, {
-    title: ({ cons }) => `${teamConfig(cons, team_C, artifact_C, mainCharName).title} Q星超导`,
-    params: ({ cons }) => ({
-      ...teamConfig(cons, team_C, artifact_C).params,
-      cryo_two: true, tactic: 10
-    }),
-    dmg: qBeamStar
-  }, {
-    title: ({ cons }) => `${teamConfig(cons, team_C, artifact_C, mainCharName).title} 15秒总伤`,
-    params: ({ cons }) => ({
-      ...teamConfig(cons, team_C, artifact_C).params,
-      cryo_two: true, tactic: 10, condense: 2, time: 15, ispower: true
-    }),
-    dmg: (ds, calcApi) => calcRotation(ds, calcApi)
-  }, {
-    title: ({ cons }) => `${teamConfig(cons, team, artifact_normal, mainCharName).title} 重击星超导`,
-    params: ({ cons }) => ({
-      ...teamConfig(cons, team, artifact_normal).params,
-      cryo_two: true, condense: 3
-    }),
-    dmg: chargedAttackStar
-  }, {
-    title: ({ cons }) => `${teamConfig(cons, team, artifact_normal, mainCharName).title} Q星超导`,
-    params: ({ cons }) => ({
-      ...teamConfig(cons, team, artifact_normal).params,
-      cryo_two: true, tactic: 10
-    }),
-    dmg: qBeamStar
-  }, {
-    title: ({ cons }) => `${teamConfig(cons, team, artifact_normal, mainCharName).title} 15秒总伤`,
-    params: ({ cons }) => ({
-      ...teamConfig(cons, team, artifact_normal).params,
-      cryo_two: true, tactic: 10, condense: 2, time: 15, ispower: true
-    }),
-    dmg: (ds, calcApi) => calcRotation(ds, calcApi)
-  }, {
+  },
+  teamDetail(mainCharName, team_B, artifact_B, '重击星超导', chargedAttackStar, { cryo_two: true, condense: 3 }),
+  teamDetail(mainCharName, team_B, artifact_B, 'Q星超导', qBeamStar, { cryo_two: true, tactic: 10 }),
+  teamDetail(mainCharName, team_B, artifact_B, '15秒总伤', (ds, calcApi) => calcRotation(ds, calcApi), { cryo_two: true, tactic: 10, condense: 2, time: 15, ispower: true }),
+  teamDetail(mainCharName, team, artifact_normal, '重击星超导', chargedAttackStar, { cryo_two: true, condense: 3 }),
+  teamDetail(mainCharName, team, artifact_normal, 'Q星超导', qBeamStar, { cryo_two: true, tactic: 10 }),
+  teamDetail(mainCharName, team, artifact_normal, '15秒总伤', (ds, calcApi) => calcRotation(ds, calcApi), { cryo_two: true, tactic: 10, condense: 2, time: 15, ispower: true }),
+  {
     title: '当前圣遗物套装',
     dmg: ({ artis }) => ({ avg: artis, type: 'text' })
   }
