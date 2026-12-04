@@ -10,7 +10,7 @@
 | 丽莎 | Lisa | ✅ | ✅ |
 | 芭芭拉 | Barbara | ✅ | — |
 | 凯亚 | Kaeya | — | — |
-| 迪卢克 | Diluc | — | — |
+| 迪卢克 | Diluc | ✅ | — |
 | 雷泽 | Razor | — | — |
 | 安柏 | Amber | — | — |
 | 温迪 | Venti | ✅ | — |
@@ -19,7 +19,7 @@
 | 行秋 | Xing_Qiu | — | — |
 | 魈 | Xiao | ✅ | — |
 | 凝光 | Ning_Guang | — | — |
-| 可莉 | Klee | — | — |
+| 可莉 | Klee | ✅ | — |
 | 钟离 | Zhong_Li | ✅ | — |
 | 菲谢尔 | Fischl | — | — |
 | 班尼特 | Bennett | — | — |
