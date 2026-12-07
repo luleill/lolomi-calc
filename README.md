@@ -30,7 +30,7 @@ git clone --depth=1 https://gitee.com/land-route_lu/lolomi-calc.git ./plugins/lo
 * miao-plugin   https://github.com/yoimiya-kokomi/miao-plugin
 # 插件说明
 * 操作指令说明  #洛洛米帮助
-* 移除其他不必要功能，仅保留原神角色伤害计算和极限/核爆/辅助/毕业面板
+* 移除其他不必要功能，仅保留原神角色伤害计算和极限/核爆/辅助/毕业/平民面板
 * 精力有限，新版本角色计算会优先更新，老角色计算按角色顺序从后往前更新，有需要先加的角色可提，已写角色可查看 character.md 文件
 * 首次安装默认开启 lolomi-calc，默认开启前后命座提升对比，默认关闭预设2+1标配队友
 * 伤害计算优先级：存在已写好的角色数据默认使用 lolomi-calc 计算，如果不存在则使用梁氏>喵喵

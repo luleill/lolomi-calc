@@ -73,6 +73,14 @@ let LlmDataIndex = {
         if (miaoDs && miaoDs.eta && miaoDs.eta * 1 >= new Date() * 1) {
           miaoDs.eta = 1
         }
+        // 技能id以 lolomi 侧为准补充进 miao
+        if (miaoDs && miaoDs.talentId && ds.talentId) {
+          lodash.forEach(ds.talentId, (slot, id) => {
+            if (!miaoDs.talentId[id]) {
+              miaoDs.talentId[id] = slot
+            }
+          })
+        }
       }
     })
     if (!lodash.isEmpty(missingData)) {

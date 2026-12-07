@@ -9,13 +9,15 @@ const replace_list = [
   'jx',
   'hb',
   'fz',
-  'by'
+  'by', 
+  'pm'
 ]
 export const LIMIT_UIDS = [
   '999999999',
   '999999998',
   '999999997',
-  '999999996',
+  '999999996', 
+  '999999995',
 ]
 
 /*
@@ -26,6 +28,7 @@ export const LIMIT_SOURCE_NAMES = [
   'lolomi-calc 核爆面板',
   'lolomi-calc 辅助面板',
   'lolomi-calc 毕业面板',
+  'lolomi-calc 平民面板',
 ]
 
 export class ysmb_input_replace extends plugin {

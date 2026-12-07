@@ -48,6 +48,11 @@ export const helpList = [
         desc: '接近大毕业面板，控制在32有效词条左右，仅供参考'
       },
       {
+        icon: 58,
+        title: 'pm刻晴',
+        desc: '约20有效词条的平民面板，仅供参考'
+      },
+      {
         icon: 81,
         title: '#标配计算停用',
         desc: '首次安装默认停用'
