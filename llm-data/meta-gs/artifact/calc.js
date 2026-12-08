@@ -1,3 +1,5 @@
+import { tianmeiBuffData } from '../../../damage/lolomi-gs/util.js'
+
 const attr = function (key, val, elem = '', unit = '%') {
   const keyMap = {
     hp: '生命值',
@@ -623,10 +625,8 @@ const buffs = {
   天之美赐: {
     2: attr('recharge', 20),
     4: {
-      title: '依据魔导效果，施放元素战技后附近的所有角色获得[dmg]%元素伤害加成',
-      data: {
-        dmg: ({ params }) => params.Hexenzirkel ? 40 : 0
-      }
+      title: '天之美赐：按队伍魔导角色人数提供[dmg]%对应元素伤害加成',
+      data: tianmeiBuffData(true)
     }
   },
 

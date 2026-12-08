@@ -30,6 +30,10 @@
     '炉火': 'luhuo',
   };
 
+  const artifactNameToKey = Object.fromEntries(
+    Object.entries(artifactMap).map(([enKey, cnName]) => [cnName, enKey])
+  );
+
   // 角色映射
   const characterMap = {
     'KamisatoAyaka': '神里绫华',
@@ -203,6 +207,49 @@
     return name;
   };
 
+// 魔导角色；集中维护人数和天之美赐元素来源
+const HEXEN_ELEMENTS = {
+  Sucrose: '风', Nicole: '火', Durin: '火', Venti: '风', Mona: '水', Klee: '火',
+  Fischl: '雷', Albedo: '岩', Razor: '雷', Varka: '风', Lohen: '冰', Prune: '风'
+}
+const hasTeamMember = (params, name) => ['low', 'mid', 'best'].some(tier => params[`${name}_${tier}`])
+const hexenCount = (params = {}) => (params.Hexenzirkel ? 1 : 0) +
+  Object.keys(HEXEN_ELEMENTS).filter(name => hasTeamMember(params, name)).length
+const giftElement = elem => ({ pyro: '火', hydro: '水', anemo: '风', electro: '雷', dendro: '草', cryo: '冰', geo: '岩' }[elem] || elem)
+
+/**
+ * 天美条件增伤：单魔导仅穿戴者对应元素增伤20%，魔导秘仪覆盖穿戴者与当前前台元素40%，同名取最高
+ */
+const getTianmeiDmg = (ds, options = {}) => {
+  const { params = {}, artis = {} } = ds
+  const {
+    self = artis['天之美赐'] >= 4, team = !!params.tianmei, element = ds.element,
+    hexerei = typeof params.tianmei_hexerei === 'boolean' ? params.tianmei_hexerei : hexenCount(params) >= 2
+  } = options
+  const target = giftElement(element), own = giftElement(ds.element)
+  if (!['火', '水', '风', '雷', '草', '冰', '岩'].includes(target)) return 0
+  const front = giftElement(params.tianmei_front_element ?? ds.element)
+  const value = owner => (target === owner || hexerei && target === front) ? (hexerei ? 40 : 20) : 0
+  const selfValue = self && params.Hexenzirkel ? value(own) : 0
+  let teamValue = 0
+  if (team && params.tianmei_owner_qualified !== false) {
+    let owners = Object.keys(HEXEN_ELEMENTS).filter(name => hasTeamMember(params, name))
+    if (params.tianmei_owner != null) owners = owners.filter(name => name === getEngName(params.tianmei_owner))
+    if (owners.length) teamValue = Math.min(...owners.map(name => value(HEXEN_ELEMENTS[name])))
+  }
+  return Math.max(selfValue, teamValue)
+}
+
+const tianmeiBuffData = (self = false) => {
+  const contribution = (ds, element) => self
+    ? getTianmeiDmg(ds, { self: true, team: false, element })
+    : getTianmeiDmg(ds, { element }) - getTianmeiDmg(ds, { team: false, element })
+  return {
+    dmg: ds => contribution(ds, ds.element),
+    coloringDmg: ds => contribution(ds, ds.params?.tianmei_coloring_element ?? null) - contribution(ds, ds.element)
+  }
+}
+
 /**
  * 队友圣遗物配置
  * @param {...string} artifactNames - 圣遗物名称列表
@@ -212,14 +259,8 @@
     let params = {};
   
   artifactNames.forEach(artifactName => {
-    if (artifactAliases[artifactName]) {
-      const englishKeyName = artifactAliases[artifactName];
-      params[englishKeyName] = true;
-    } else if (artifactMap[artifactName]) {
-      params[artifactName] = true;
-    } else {
-      params[artifactName] = true;
-    }
+    const englishKeyName = artifactAliases[artifactName] || artifactNameToKey[artifactName];
+    params[englishKeyName || artifactName] = true;
   });
   
   return params;
@@ -521,5 +562,8 @@ export {
   sumHits,
   addHit,
   countSeq,
-  teamDetail
+  teamDetail,
+  hexenCount,
+  getTianmeiDmg,
+  tianmeiBuffData
 };
