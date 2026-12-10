@@ -38,7 +38,6 @@ git clone --depth=1 https://gitee.com/land-route_lu/lolomi-calc.git ./plugins/lo
 * 主角色 6 命默认配置五星 6+5 队友，2-5 命默认配置 2+1 队友，2 命以下配置 0+0 队友，四星队友默认配置6命
 * 部分队伍伤害计算暂未考虑buff覆盖率和生效次数，高配情况下存在几十万的队伍伤害差异属于正常现象
 * 如遇lolomi插件计算伤害明显错误或疑似错误等异常问题请提Issues
-* 已新增扩展插件支持队伍实际DPS计算，测试阶段，接入角色较少，同步接入新版本角色，感兴趣的可前往仓库查看，目前仅在gitee更新，不推送github https://gitee.com/land-route_lu/lolomi-sim
 
 <details>
 <summary><b>效果图预览</b></summary>
@@ -124,6 +123,7 @@ git clone --depth=1 https://gitee.com/land-route_lu/lolomi-calc.git ./plugins/lo
 - 嘉明
 - 可莉
 - 迪卢克
+- 迪奥娜
 - 安娜丝塔夏
 - 达妮卡
 

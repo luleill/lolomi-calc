@@ -29,7 +29,7 @@
 | 重云 | Chong_Yun | — | — |
 | 甘雨 | Gan_Yu | ✅ | ✅ |
 | 阿贝多 | Albedo | — | — |
-| 迪奥娜 | Diona | — | — |
+| 迪奥娜 | Diona | ✅ | — |
 | 莫娜 | Mona | ✅ | — |
 | 刻晴 | Ke_Qing | ✅ | — |
 | 砂糖 | Sucrose | — | — |
