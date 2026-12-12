@@ -405,41 +405,31 @@ function insertStdTeamAtPosSync(details, mainCharName, team, artifact_normal, sh
   }
   
   const targetItem = details[targetIndex];
-  
-  let originalTitle = typeof targetItem.title === 'function' 
-    ? targetItem.title({cons: 2}) 
-    : targetItem.title;
-  
-  const stdTitle = originalTitle
-    .replace(/^(高配|中配|低配)/, '标配');
-  
-  const mkStdParams = (cons, ctx) => ({
-    ...teamConfig(cons, team, artifact_normal).params,
-    ...(typeof extraParams === 'function' ? extraParams(ctx) : extraParams)
+
+  // 插入的两条配置取补集
+  const TIERS = ['low', 'mid', 'best'];
+  const tierOf = (cons) => cons >= 6 ? 'best' : cons >= 2 ? 'mid' : 'low';
+  const tierCons = { low: 0, mid: 2, best: 6 };
+  const tierLabel = { low: '低配', mid: '标配', best: '高配' };
+  const complement = (cons) => TIERS.filter(t => t !== tierOf(cons));
+  const stripPrefix = (t) => t.replace(/^(高配|中配|低配|标配)\s*/, '');
+
+  const mkTierItem = (slot) => ({
+    title: (ctx) => {
+      const tier = complement(ctx.cons)[slot];
+      const base = typeof targetItem.title === 'function' ? targetItem.title(ctx) : targetItem.title;
+      return `${tierLabel[tier]} ${stripPrefix(base)}`;
+    },
+    params: (ctx) => ({
+      ...teamConfig(tierCons[complement(ctx.cons)[slot]], team, artifact_normal).params,
+      ...(typeof extraParams === 'function' ? extraParams(ctx) : extraParams)
+    }),
+    dmg: targetItem.dmg
   });
-  
-  const standardTeamItem = {
-    title: stdTitle,
-    params: typeof extraParams === 'function' 
-      ? (ctx) => mkStdParams(2, ctx)
-      : mkStdParams(2, {}),
-    dmg: targetItem.dmg
-  };
-  
-  const maxTitle = originalTitle
-    .replace(/^(高配|中配|低配)/, '高配');
-  
-  const maxTeamItem = {
-    title: maxTitle,
-    params: typeof extraParams === 'function'
-      ? (ctx) => mkStdParams(6, ctx)
-      : mkStdParams(6, {}),
-    dmg: targetItem.dmg
-  };
-  
+
   const newDetails = [...details];
-  newDetails.splice(targetIndex + 1, 0, standardTeamItem, maxTeamItem);
-  
+  newDetails.splice(targetIndex + 1, 0, mkTierItem(0), mkTierItem(1));
+
   return newDetails;
 }
 
