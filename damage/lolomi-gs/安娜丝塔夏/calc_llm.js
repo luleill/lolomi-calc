@@ -1,5 +1,5 @@
 import { TeamBuff, LIMITED_PLUS } from '../teambuffs.js'
-import { teamConfig, withStdTeam, bounded } from '../util.js'
+import { withStdTeam, bounded, teamDetail } from '../util.js'
 import { Config } from '#lolomi'
 
 const mainCharName = '安娜丝塔夏'
@@ -112,7 +112,8 @@ const calcLoveRotation = (ds, calcApi) => {
 
 // 「荣耀」：15秒内普攻转圣佑之枪
 // 还不知道具体攻击间隔和动画耗时
-// spearRotations: 普攻轮数，默认15秒按每轮3.5秒打3轮，衔接特殊战技和Q收尾
+// spearRotations: 普攻轮数，默认3轮
+// 默认手法：长E → 1轮5A → Q → 2轮5A → 裁灭 + 6命
 const calcGloryRotation = (ds, calcApi) => {
   const { attr, calc, talent, cons, params } = ds
   const dmg = calcApi
@@ -121,22 +122,26 @@ const calcGloryRotation = (ds, calcApi) => {
   const quota = teammateQuota(ds, calcApi)
   const hold = dmg(talent.e['长按技能伤害'], 'e')
   let total = { dmg: hold.dmg, avg: hold.avg }
-  for (let i = 0; i < rounds; i++) {
+  const spearRound = () => {
     for (const n of ['一', '二', '三', '四', '五']) {
       const seg = tailHit(ds, calcApi, 'e', `${n}段冰元素伤害`, 'a', quota)
       total.dmg += seg.dmg
       total.avg += seg.avg
     }
   }
+  if (rounds >= 1) spearRound()
   const night = quota(null, ch).basic(calc(attr.atk) * talent.q['永夜将明星超导/星扩散伤害2'][si] / 100 * gloryMult(ds), 'q', ch)
-  const dec = calcDecimation(ds, calcApi, quota)
-  total.dmg += night.dmg + dec.dmg
-  total.avg += night.avg + dec.avg
+  total.dmg += night.dmg
+  total.avg += night.avg
+  for (let i = 1; i < rounds; i++) spearRound()
   if (cons >= 6) {
     const c6 = quota(null, ch).basic(calc(attr.atk) * talent.q['裁灭三段星超导/星扩散伤害2'][si] / 100 * 2.5 * gloryMult(ds), 'e', ch)
     total.dmg += c6.dmg
     total.avg += c6.avg
   }
+  const dec = calcDecimation(ds, calcApi, quota)
+  total.dmg += dec.dmg
+  total.avg += dec.avg
   return total
 }
 
@@ -159,10 +164,11 @@ const calcDecimation = (ds, calcApi, quota = null) => {
   }
 }
 
-const starOne = (ds, calcApi, source, key, slot, mult = 1) => {
+const starOne = (ds, calcApi, source, key, slot, mult = 1, quota = null) => {
   const { attr, calc, talent, params } = ds
   const [ch, si] = starRoute(params)
-  return calcApi.basic(calc(attr.atk) * talent[source][key][si] / 100 * mult, slot, ch)
+  const take = quota || (() => calcApi)
+  return take(slot, ch).basic(calc(attr.atk) * talent[source][key][si] / 100 * mult, slot, ch)
 }
 
 export const details = applyStandardTeam([
@@ -172,9 +178,11 @@ export const details = applyStandardTeam([
   }, {
     title: '「慈爱」荣勋为队友提供爆伤',
     params: { glory: false },
-    dmg: ({ cons }) => {
+    dmg: ({ cons, params }) => {
       const per = cons >= 4 ? 15.6 : 12;
-      return { avg: `${cons >= 1 ? per * 3 : per}%`, type: 'text' }
+      const n = Math.max((params.teamSize ?? 4) - 1, 1);
+      const total = per + per / n * (cons >= 1 ? 3 : 1);
+      return { avg: `${Math.round(total * 10) / 10}%`, type: 'text' }
     }
   }, {
     title: '「荣耀」荣勋自身爆伤至多提高',
@@ -187,15 +195,25 @@ export const details = applyStandardTeam([
     title: '「慈爱」提供星烁反应增伤',
     dmg: ({ talent }) => ({ avg: `${talent.q['致新世界星烁反应伤害提升']}%`, type: 'text' })
   }, {
-    title: '1命「慈爱」为冰元素队友提供攻击力',
+    title: '1命「慈爱」为冰元素队友提供攻击',
     cons: 1,
     params: { glory: false },
-    dmg: ({ cons }) => ({ avg: `${(cons >= 4 ? 19.5 : 15) * 3}%`, type: 'text' })
+    dmg: ({ cons, params }) => {
+      const per = cons >= 4 ? 19.5 : 15;
+      const n = Math.max((params.teamSize ?? 4) - 1, 1);
+      const total = per + per / n * 3;
+      return { avg: `${Math.round(total * 10) / 10}%`, type: 'text' }
+    }
   }, {
     title: '1命「慈爱」为其他元素队友提供精通',
     cons: 1,
     params: { glory: false },
-    dmg: ({ cons }) => ({ avg: `${(cons >= 4 ? 78 : 60) * 3}`, type: 'text' })
+    dmg: ({ cons, params }) => {
+      const per = cons >= 4 ? 78 : 60;
+      const n = Math.max((params.teamSize ?? 4) - 1, 1);
+      const total = per + per / n * 3;
+      return { avg: `${Math.round(total * 10) / 10}`, type: 'text' }
+    }
   }, {
     title: '2命「慈爱」提供星烁暴伤',
     cons: 2,
@@ -244,14 +262,11 @@ export const details = applyStandardTeam([
     title: '荣耀站场15秒总伤',
     params: { glory: true },
     dmg: (ds, calcApi) => calcGloryRotation(ds, calcApi)
-  }, {
-    title: ({ cons }) => `${teamConfig(cons, team, artifact_normal, mainCharName).title} 站场15秒总伤`,
-    params: ({ cons }) => ({
-      ...teamConfig(cons, team, artifact_normal).params,
-      glory: true, starSwirl: false
-    }),
-    dmg: calcGloryRotation
-  }, {
+  },
+  teamDetail(mainCharName, team, artifact_normal, '「苍星圣敕·裁灭」', (ds, calcApi) => calcDecimation(ds, calcApi, teammateQuota(ds, calcApi)), { glory: true, starSwirl: false }),
+  teamDetail(mainCharName, team, artifact_normal, '「永夜将明」星超导', (ds, calcApi) => starOne(ds, calcApi, 'q', '永夜将明星超导/星扩散伤害2', 'q', gloryMult(ds), teammateQuota(ds, calcApi)), { glory: true, starSwirl: false }),
+  teamDetail(mainCharName, team, artifact_normal, '站场15秒总伤', calcGloryRotation, { glory: true, starSwirl: false }),
+  {
     title: '当前圣遗物套装',
     dmg: ({ artis }) => ({ avg: artis, type: 'text' })
   }
@@ -263,13 +278,13 @@ export const consDmgKey = '荣耀站场15秒总伤'
 // glory      加护分支：false = 慈爱，true = 荣耀
 // starSwirl  辉映分支：false = 辉映·星超导，true = 辉映·星扩散
 // huiying    是否处于辉映·星烁：默认 true
-// stellarConductLV: 极星辉域层数
+// stellarConductLV: 极星辉域层数，默认8层
 // starSwirlWindLV: 星辉风旋层数，被动创造即二级，传6取满层3.0倍率
-// teamSize: 队伍人数，决定荣耀分支能均分到多少份荣勋
+// teamSize: 队伍人数，决定荣耀分支能均分到多少份荣勋，默认4人队伍，也是吃队友的角色
 // iceSealed: 被封存的冰系队友数
 export const defParams = {
   glory: false, starSwirl: false, huiying: true,
-  stellarConductLV: 6, starSwirlWindLV: 2,
+  stellarConductLV: 8, starSwirlWindLV: 2,
   teamSize: 4, iceSealed: 1
 }
 

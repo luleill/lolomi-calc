@@ -674,11 +674,11 @@ const buffs = {
     4: {
       title: '冰元素伤害暴击率提升[cpct]%，若该伤害为星烁反应，暴击率额外提升[stellarConductCpct]%。',
       data: {
-        cpct: 20,
-        stellarConductCpct: 20,
-        stellarVortexCpct: 20,
-        starSwirlAnemoCpct: 20,
-        starSwirlCryoCpct: 20
+        cpct: ({ element }) => element === '冰' ? 20 : 0,
+        stellarConductCpct: ({ element }) => element === '冰' ? 20 : 40,
+        stellarVortexCpct: ({ element }) => element === '冰' ? 20 : 40,
+        starSwirlAnemoCpct: ({ element }) => element === '冰' ? 20 : 40,
+        starSwirlCryoCpct: ({ element }) => element === '冰' ? 20 : 40
       }
     }
   },
