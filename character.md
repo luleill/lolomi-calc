@@ -129,5 +129,7 @@
 | 瓦列里 | Valeriy | ✅ | ✅ |
 | 安娜丝塔夏 | Anastasya | ✅ | — |
 | 达妮卡 | Danica | ✅ | — |
+| 萍末 | Pingmo | ✅ | — |
+| 青枰 | Qingping | ✅ | — |
 
 </details>

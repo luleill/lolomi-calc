@@ -155,6 +155,8 @@
     'Odette': '奥黛塔',
     'Alyosha': '阿罗夏',
     'Vodyanitsa': '沃雅妮莎',
+    'Pingmo': '萍末',
+    'QingPing': '青枰',
     'Vesna': '薇斯纳',
     'Mitya': '米提亚',
     'Valeriy': '瓦列里',

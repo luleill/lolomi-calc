@@ -136,6 +136,8 @@ export const alias = {
   阿罗夏: 'Alyosha',
   奥黛塔: 'Odette',
   沃雅妮莎: 'Vodyanitsa,妮莎',
+  萍末: 'Pingmo,萍末,平末',
+  青枰: 'Qingping,青枰,青平',
   薇斯纳: 'Vesna,威斯纳',
   米提亚: 'Mitya,米提亚',
   瓦列里: 'Valeriy,瓦列里',

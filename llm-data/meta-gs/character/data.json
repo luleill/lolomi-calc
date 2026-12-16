@@ -2382,6 +2382,25 @@
     },
     "eta": 1782871200000
   },
+  "10000142": {
+    "id": 10000142,
+    "name": "萍末",
+    "abbr": "萍末",
+    "star": 5,
+    "elem": "hydro",
+    "weapon": "polearm",
+    "talentId": {
+      "11421": "a",
+      "11422": "e",
+      "11425": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 3,
+      "q": 5
+    },
+    "eta": 1782871200000
+  },
   "10000143": {
     "id": 10000143,
     "name": "薇斯纳",
@@ -2393,6 +2412,25 @@
       "11431": "a",
       "11432": "e",
       "11435": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 3,
+      "q": 5
+    },
+    "eta": 1782871200000
+  },
+  "10000144": {
+    "id": 10000144,
+    "name": "青枰",
+    "abbr": "青枰",
+    "star": 4,
+    "elem": "cryo",
+    "weapon": "catalyst",
+    "talentId": {
+      "11441": "a",
+      "11442": "e",
+      "11445": "q"
     },
     "talentCons": {
       "a": 0,
@@ -2538,5 +2576,195 @@
       "q": 3
     },
     "eta": 1600135200000
+  },
+  "20000026": {
+    "id": 20000026,
+    "name": "魈Pro",
+    "abbr": "魈Pro",
+    "star": 5,
+    "elem": "anemo",
+    "weapon": "polearm",
+    "talentId": {
+      "10261": "a",
+      "10262": "e",
+      "10265": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 3,
+      "q": 5
+    },
+    "eta": 1
+  },
+  "20000030": {
+    "id": 20000030,
+    "name": "钟离Pro",
+    "abbr": "钟离Pro",
+    "star": 5,
+    "elem": "geo",
+    "weapon": "polearm",
+    "talentId": {
+      "10301": "a",
+      "10302": "e",
+      "10303": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 3,
+      "q": 5
+    },
+    "eta": 1
+  },
+  "20000036": {
+    "id": 20000036,
+    "name": "重云Pro",
+    "abbr": "重云Pro",
+    "star": 4,
+    "elem": "cryo",
+    "weapon": "claymore",
+    "talentId": {
+      "10401": "a",
+      "10402": "e",
+      "10403": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 5,
+      "q": 3
+    },
+    "eta": 1
+  },
+  "20000037": {
+    "id": 20000037,
+    "name": "甘雨Pro",
+    "abbr": "甘雨Pro",
+    "star": 5,
+    "elem": "cryo",
+    "weapon": "bow",
+    "talentId": {
+      "10371": "a",
+      "10372": "e",
+      "10373": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 5,
+      "q": 3
+    },
+    "eta": 1
+  },
+  "20000042": {
+    "id": 20000042,
+    "name": "刻晴Pro",
+    "abbr": "刻晴Pro",
+    "star": 5,
+    "elem": "electro",
+    "weapon": "sword",
+    "talentId": {
+      "10421": "a",
+      "10422": "e",
+      "10425": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 5,
+      "q": 3
+    },
+    "eta": 1
+  },
+  "20000046": {
+    "id": 20000046,
+    "name": "胡桃Pro",
+    "abbr": "胡桃Pro",
+    "star": 5,
+    "elem": "pyro",
+    "weapon": "polearm",
+    "talentId": {
+      "10461": "a",
+      "10462": "e",
+      "10463": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 3,
+      "q": 5
+    },
+    "eta": 1
+  },
+  "20000048": {
+    "id": 20000048,
+    "name": "烟绯Pro",
+    "abbr": "烟绯Pro",
+    "star": 4,
+    "elem": "pyro",
+    "weapon": "catalyst",
+    "talentId": {
+      "10481": "a",
+      "10482": "e",
+      "10485": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 3,
+      "q": 5
+    },
+    "eta": 1
+  },
+  "20000060": {
+    "id": 20000060,
+    "name": "夜兰Pro",
+    "abbr": "夜兰Pro",
+    "star": 5,
+    "elem": "hydro",
+    "weapon": "bow",
+    "talentId": {
+      "10606": "a",
+      "10607": "e",
+      "10610": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 5,
+      "q": 3
+    },
+    "eta": 1
+  },
+  "20000063": {
+    "id": 20000063,
+    "name": "申鹤Pro",
+    "abbr": "申鹤Pro",
+    "star": 5,
+    "elem": "cryo",
+    "weapon": "polearm",
+    "talentId": {
+      "10631": "a",
+      "10632": "e",
+      "10635": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 3,
+      "q": 5
+    },
+    "eta": 1
+  },
+  "20000093": {
+    "id": 20000093,
+    "name": "闲云Pro",
+    "abbr": "闲云Pro",
+    "star": 5,
+    "elem": "anemo",
+    "weapon": "catalyst",
+    "talentId": {
+      "10931": "a",
+      "10932": "e",
+      "10935": "q"
+    },
+    "talentCons": {
+      "a": 0,
+      "e": 5,
+      "q": 3
+    },
+    "eta": 1
   }
 }

@@ -25,6 +25,9 @@ const attr = function (key, val, elem = '', unit = '%') {
   return ret
 }
 
+// 启玄名单
+const QIXUAN_NAMES = ['胡桃', '魈', '甘雨', '刻晴', '烟绯', '重云', '夜兰', '申鹤', '闲云', '钟离', '萍末']
+
 const buffs = {
 
   行者之心: {
@@ -682,6 +685,18 @@ const buffs = {
       }
     }
   },
+  
+  遥天奉翠华引: {
+    2: attr('recharge', 20),
+    4: {
+      title: '元素战技与元素爆发伤害提升[eDmg]%，命中后启玄角色元素伤害提高[dmg]%',
+      data: {
+        eDmg: 25,
+        qDmg: 25,
+        dmg: ({ characterName }) => QIXUAN_NAMES.includes(characterName) ? 30 : 0
+      }
+    }
+  }
 
 }
 

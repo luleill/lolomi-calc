@@ -241,6 +241,13 @@ export default function (step, staticStep) {
       refine: {
         atkPct: step(20),
       }
+    },
+    萍末专武: {
+      title: '仙音攻击力提升[atkPct]%，仙律元素伤害加成[dmg]%',
+      refine: {
+        atkPct: step(20),
+        dmg: step(20, 7)
+      }
     }
   }
 }

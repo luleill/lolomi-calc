@@ -129,6 +129,30 @@ const isPureHydroDendro = (params, element) => {
 }
 
 /**
+ * 启玄·合仪队伍判定
+ * 小合仪：队伍中至少有一名「显阳」与一名「洞阴」角色
+ * 大合仪：特性相反的两名角色在8秒内先后施放E/Q，默认生效
+ */
+const QIXUAN_ALIGN = {
+  HuTao: 'yang', Xiao: 'yang', GanYu: 'yang', KeQing: 'yang', Yanfei: 'yang', ChongYun: 'yang',
+  YeLan: 'yin', ShenHe: 'yin', XianYun: 'yin', QingPing: 'yin',
+  ZhongLi: 'both', Pingmo: 'both'
+}
+const qixuanOnTeam = (params, side) => Object.entries(QIXUAN_ALIGN)
+  .some(([name, a]) => (a === side || a === 'both') && ['low', 'mid', 'best'].some(t => params[`${name}_${t}`]))
+/**
+ * 配队：主C与队友需凑齐 显阳 和 洞阴 各至少一名
+ * 单人条目也按加强常态默认触发
+ */
+const qixuanHeyi = (params = {}, selfEng = '') => {
+  if (!Object.keys(params).some(k => /_(low|mid|best)$/.test(k))) return params.qixuan_heyi !== false
+  const self = QIXUAN_ALIGN[selfEng]
+  const hasYang = self === 'yang' || self === 'both' || qixuanOnTeam(params, 'yang')
+  const hasYin = self === 'yin' || self === 'both' || qixuanOnTeam(params, 'yin')
+  return hasYang && hasYin
+}
+
+/**
  * 辅助角色buff生效次数限制
  * Nicole    尼可4命：8次
  * Durin     杜林1命：基础20次，4命30%几率不消耗，期望约28次
@@ -824,6 +848,15 @@ let TeamBuff = [
     }
   },
   {
+    check: ({ params }) => params.ZhongLi_low || params.ZhongLi_mid || params.ZhongLi_best,
+    title: '钟离',
+    // 玉璋护盾：周围敌人全元素和物理抗性降低20%
+    data: {
+      kx: 20,
+      fykx: 20
+    }
+  },
+  {
     check: ({ params }) => params.Mavuika_low || params.Mavuika_mid || params.Mavuika_best,
     title: '玛薇卡',
     // 天赋：放Q增伤40，但会衰减，队友默认吃到20
@@ -1294,6 +1327,23 @@ let TeamBuff = [
       stellarConduct: ({ params }) => params.Danica_best ? Math.min((params.Danica_atk ?? 4000) / 1000 * 10, 40) : 0,
       elevated: ({ params }) => params.Danica_best ? 15 : 0
     }
+  },
+  {
+    check: ({ params }) => params.Pingmo_low || params.Pingmo_mid || params.Pingmo_best,
+    title: '萍末',
+    // 涤尘：2命以下限制启玄角色可用，2命及以上全角色
+    // 涤尘1命利用攻击力上限2500 → 3000；2命涤尘提升效果150%
+    // 天赋「御景照九隅」存服真景：基于攻击提供全队元素伤害，默认吃满
+    // 4命：减防30%
+    // 6命：角色获得涤尘后提供暴伤100%
+    data: {
+      dmg: ({ params }) => Math.min(40, Math.round((params.Pingmo_atk ?? 2500) / 100 * 1.6 * 10) / 10),
+      aPlus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? 2500, (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.5 : 1)) : 0,
+      a2Plus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? 2500, (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.5 : 1)) : 0,
+      a3Plus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? 2500, (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.5 : 1)) : 0,
+      enemyDef: ({ params }) => params.Pingmo_best ? 30 : 0,
+      cdmg: ({ params }) => params.Pingmo_best ? 100 : 0
+    }
   }
 ]
 
@@ -1303,4 +1353,4 @@ TeamBuff.forEach(b => {
   }
 })
 
-export { TeamBuff, LIMITED_PLUS, makeAutoTitle, hexenCount }
+export { TeamBuff, LIMITED_PLUS, makeAutoTitle, hexenCount, qixuanHeyi }

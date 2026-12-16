@@ -126,5 +126,7 @@ git clone --depth=1 https://gitee.com/land-route_lu/lolomi-calc.git ./plugins/lo
 - 迪奥娜
 - 安娜丝塔夏
 - 达妮卡
+- 萍末
+- 青枰
 
 </details> 
