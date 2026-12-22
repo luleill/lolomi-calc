@@ -22,7 +22,7 @@
 | 可莉 | Klee | ✅ | — |
 | 钟离 | Zhong_Li | ✅ | — |
 | 菲谢尔 | Fischl | — | — |
-| 班尼特 | Bennett | — | — |
+| 班尼特 | Bennett | ✅ | — |
 | 达达利亚 | Tartaglia | ✅ | — |
 | 诺艾尔 | Noelle | — | — |
 | 七七 | Qi_Qi | ✅ | — |
@@ -71,7 +71,7 @@
 | 迪希雅 | Dehya | — | — |
 | 米卡 | Mika | — | — |
 | 卡维 | Kaveh | — | — |
-| 白术 | Bai_Zhu | — | — |
+| 白术 | Bai_Zhu | — | ✅ |
 | 琳妮特 | Lynette | — | — |
 | 林尼 | Lyney | ✅ | — |
 | 菲米尼 | Freminet | — | — |
@@ -127,8 +127,8 @@
 | 沃雅妮莎 | Vodyanitsa | ✅ | ✅ |
 | 米提亚 | Mitya | ✅ | ✅ |
 | 瓦列里 | Valeriy | ✅ | ✅ |
-| 安娜丝塔夏 | Anastasya | ✅ | — |
-| 达妮卡 | Danica | ✅ | — |
+| 安娜丝塔夏 | Anastasya | ✅ | ✅ |
+| 达妮卡 | Danica | ✅ | ✅ |
 | 萍末 | Pingmo | ✅ | — |
 | 青枰 | Qingping | ✅ | — |
 
