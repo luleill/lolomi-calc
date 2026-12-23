@@ -59,12 +59,12 @@
 | 柯莱 | Collei | — | — |
 | 多莉 | Dori | — | — |
 | 提纳里 | Tighnari | — | — |
-| 妮露 | Nilou | — | — |
+| 妮露 | Nilou | ✅ | — |
 | 赛诺 | Cyno | — | — |
 | 坎蒂丝 | Candace | — | — |
 | 纳西妲 | Nahida | — | — |
 | 莱依拉 | Layla | — | — |
-| 流浪者 | Wanderer | — | — |
+| 流浪者 | Wanderer | ✅ | — |
 | 珐露珊 | Faruzan | — | ✅ |
 | 瑶瑶 | Yao_Yao | — | — |
 | 艾尔海森 | Alhaitham | — | — |
