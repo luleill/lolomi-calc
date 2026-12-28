@@ -208,7 +208,7 @@ export default function (step, staticStep) {
       }
     },
     血染荒城: {
-      title: '施放元素爆发后月感电反应伤害提高[lunarCharged]%,触发月感电反应后暴击伤害提高[cdmg]%',
+      title: '施放元素爆发后月感电反应伤害提高[lunarCharged]%，触发月感电反应后暴击伤害提高[cdmg]%',
       data: {
         lunarCharged: ({ refine }) => step(36)[refine],
         cdmg: ({ element, refine }) => ['水', '雷', '风'].includes(element) ? step(28)[refine] : 0
@@ -242,12 +242,24 @@ export default function (step, staticStep) {
         atkPct: step(20),
       }
     },
-    萍末专武: {
-      title: '仙音攻击力提升[atkPct]%，仙律元素伤害加成[dmg]%',
+    吹葭: {
+      title: '依永攻击力提升[atkPct]%，和声元素伤害加成[dmg]%',
       refine: {
         atkPct: step(20),
         dmg: step(20, 7)
       }
-    }
+    },
+    金滕之镗: [{
+      title: '生命值上限提升[hpPct]%',
+      refine: {
+        hpPct: step(16)
+      }
+    }, {
+      title: '基于生命上限每1000点提升造成的伤害[dmg]%',
+      sort: 9,
+      data: {
+        dmg: ({ attr, calc, refine }) => Math.min(calc(attr.hp) / 1000 * step(0.7, 0.2)[refine], step(28, 8)[refine]) * 1.5
+      }
+    }]
   }
 }

@@ -18,7 +18,7 @@ const hasHeyi = (params = {}) => params.qixuan_heyi !== false
 // 涤尘
 const dichenPlus = (row) => ({ talent, attr, calc, cons }) => {
   const cap = cons >= 1 ? 3000 : (talent.e['涤尘利用攻击力上限'] ?? 2500)
-  return Math.min(calc(attr.atk), cap) * talent.e[row] / 100 * (cons >= 2 ? 1.5 : 1)
+  return Math.min(calc(attr.atk), cap) * talent.e[row] / 100 * (cons >= 2 ? 1.6 : 1)
 }
 
 const rotationDmg = (ds, calcApi) => {
@@ -68,7 +68,7 @@ const rotationDmg = (ds, calcApi) => {
     total.avg += hit.avg
     if (h.ni !== undefined && cons >= 6 && h.ni < 7) {
       const fn2 = calcApi.withAttr ? calcApi.withAttr({ [h.slot]: { plus } }) : null
-      const infused = fn2 ? fn2.basic(calc(attr.atk) * 3.6, 'a') : basic(calc(attr.atk) * 3.6, 'a')
+      const infused = fn2 ? fn2.basic(calc(attr.atk) * 5, 'a') : basic(calc(attr.atk) * 5, 'a')
       total.dmg += infused.dmg
       total.avg += infused.avg
     }
@@ -124,7 +124,7 @@ export const details = applyStandardTeam([
       const basic = resolveBasic(calcApi)
       const plus = params.dichen === false ? 0 : dichenPlus('普攻重击下落攻击伤害提升')({ talent, attr, calc, cons })
       const hit = calcApi.withAttr({ a: { plus: attr.a.plus + plus } })(talent.a['一段伤害'], 'a')
-      const infused = basic(calc(attr.atk) * 3.6, 'a')
+      const infused = basic(calc(attr.atk) * 5, 'a')
       return { dmg: hit.dmg + infused.dmg, avg: hit.avg + infused.avg }
     }
   }, {
@@ -186,7 +186,7 @@ export const buffs = [
       cdmg: 100
     }
   }, {
-    title: '6命「郁仪结璘照古今」：释放元素爆发后获得水附魔，基于360%攻击提升普攻伤害',
+    title: '6命「郁仪结璘照古今」：释放元素爆发后获得水附魔，基于500%攻击提升普攻伤害',
     cons: 6
   }
 ]

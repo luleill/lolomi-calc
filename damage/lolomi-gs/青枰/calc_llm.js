@@ -31,7 +31,7 @@ const rotationDmg = (ds, calcApi) => {
   const eHit = dmg(talent.e['技能伤害'], 'e')
   const qHit = dmg(talent.q['技能伤害'], 'q')
   const tizi = dmg(tiziMult(ds), 'e')
-  const jimeng = basic(calc(attr.atk) * 4.44, 'e')
+  const jimeng = basic(calc(attr.atk) * 6, 'e')
   return {
     dmg: eHit.dmg + qHit.dmg + tizi.dmg * (tiziN - 1) + jimeng.dmg,
     avg: eHit.avg + qHit.avg + tizi.avg * (tiziN - 1) + jimeng.avg
@@ -74,18 +74,12 @@ export const buffs = [
     data: {
       dmg: ({ cons, params }) => {
         const cap = zhijiCap(params)
-        return 4 * Math.min(cap, bounded(params.zhiji, cap, 0, cap)) * (cons >= 6 ? 1.5 : 1)
+        return 5 * Math.min(cap, bounded(params.zhiji, cap, 0, cap)) * (cons >= 6 ? 1.5 : 1)
       },
       cpct: ({ cons, params }) => {
         const cap = zhijiCap(params)
-        return 4 * Math.min(cap, bounded(params.zhiji, cap, 0, cap)) * (cons >= 6 ? 1.5 : 1)
+        return 5 * Math.min(cap, bounded(params.zhiji, cap, 0, cap)) * (cons >= 6 ? 1.5 : 1)
       }
-    }
-  }, {
-    check: ({ params }) => (params.Pingmo_low || params.Pingmo_mid || params.Pingmo_best) && hasHeyi(params),
-    title: '萍末「启玄·直符避凶」大合仪：启玄角色攻击力提升[atkPct]%',
-    data: {
-      atkPct: 30
     }
   }, {
     title: '2命「得算」：提子伤害提升25%，至多叠加3层',

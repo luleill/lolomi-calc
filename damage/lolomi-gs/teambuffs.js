@@ -40,6 +40,24 @@ const MUTEX_WEAPON_PASSIVES = [
         getValue: (params) => params[`${char}_best`] ? 40 : params[`${char}_mid`] ? 20 : 0
       }))
     ]
+  },
+  {
+    // 吹葭「依永」：萍末是璃月角色，攻击力加成同步给全队
+    passiveName: '依永',
+    field: 'atkPct',
+    providers: [
+      { char: '__mainWeapon__', weaponNames: ['吹葭'], getValue: (ds) => [20, 25, 30, 35, 40][Math.min(ds.refine || 0, 4)] },
+      { char: 'Pingmo', getValue: (params) => params.Pingmo_best ? 40 : params.Pingmo_mid ? 20 : 0 }
+    ]
+  },
+  {
+    // 吹葭「和声」：元素伤害加成同步给全队
+    passiveName: '和声',
+    field: 'dmg',
+    providers: [
+      { char: '__mainWeapon__', weaponNames: ['吹葭'], getValue: (ds) => [20, 27, 34, 41, 48][Math.min(ds.refine || 0, 4)] },
+      { char: 'Pingmo', getValue: (params) => params.Pingmo_best ? 48 : params.Pingmo_mid ? 20 : 0 }
+    ]
   }
   // 预留，遇到有其他武器冲突的时候再加
 ]
@@ -56,6 +74,7 @@ const MUTEX_ARTI_PASSIVES = [
   { artiName: '翠绿之影', paramKey: 'fengtao'  }, // 风套 - 对应元素减抗40
   { artiName: '深林的记忆', paramKey: 'caotao'   }, // 草套 - 减草抗30%
   { artiName: '炉火融炼之心', paramKey: 'luhuo' }, // 炉火 - 队伍星烁反应伤害提升50%
+  { artiName: '遥天奉翠华引', paramKey: 'yaotian' }, // 遥天 - 启玄角色元素增伤30%
   { artiName: '教官', paramKey: 'jiaoguan' }, // 教官 - 触发反应后全队精通120
 ]
 
@@ -434,6 +453,14 @@ let TeamBuff = [
       starSwirlAnemo: 50,
       starSwirlCryo: 50
     }    
+  },
+  {
+    // 只给启玄角色：按QIXUAN_ALIGN名单门控，Pro名去掉后缀再查；同名四件套自身已有时走装备表，队友增益不重复
+    check: ({ params, artis, characterName }) => artiEffectActive('yaotian', params, artis) && !!QIXUAN_ALIGN[getEngName((characterName || '').replace(/Pro$/, ''))],
+    title: '遥天奉翠华引：队伍中附近的启玄角色所有元素伤害加成提升30%',
+    data: {
+      dmg: 30
+    }
   },
 
   // 辅助队友增益配
@@ -832,7 +859,9 @@ let TeamBuff = [
     // 4命 普攻/重击/下落基础值增伤
     // 专武岩峰巡歌：默认叠满，精五51.2/精一25.6元素增伤
     data: {
-      kx: ({ params }) => params.Xilonen_best ? 45 : (params.Xilonen_mid || params.Xilonen_low) ? 36 : 0,
+      // 三岩等转化采样不足两枚的后台辅助队，可显式要求2命岩采样常驻；未传参数维持原配队口径。
+      kx: ({ params }) => params.Xilonen_require_c2 && !(params.Xilonen_mid || params.Xilonen_best)
+        ? 0 : params.Xilonen_best ? 45 : (params.Xilonen_mid || params.Xilonen_low) ? 36 : 0,
       hpPct: ({ params }) => (params.Xilonen_hydro && (params.Xilonen_best || params.Xilonen_mid)) ? 45 : 0,
       atkPct: ({ params }) => (params.Xilonen_pyro && (params.Xilonen_best || params.Xilonen_mid)) ? 45 : 0,
       dmg: ({ params, element }) => {
@@ -1332,15 +1361,21 @@ let TeamBuff = [
     check: ({ params }) => params.Pingmo_low || params.Pingmo_mid || params.Pingmo_best,
     title: '萍末',
     // 涤尘：2命以下限制启玄角色可用，2命及以上全角色
-    // 涤尘1命利用攻击力上限2500 → 3000；2命涤尘提升效果150%
+    // 涤尘1命利用攻击力上限2500 → 3000；2命涤尘提升效果160%
+    // 默认攻击力：低配2500，中高配3000吃满1命上限
     // 天赋「御景照九隅」存服真景：基于攻击提供全队元素伤害，默认吃满
     // 4命：减防30%
     // 6命：角色获得涤尘后提供暴伤100%
+    // 「启玄·直符避凶」大合仪：主C为启玄角色时攻击力30%，萍末同时视为显阳与洞阴，有萍末即凑齐合仪
+    // 专武 精五加攻40增伤48，精一加攻20增伤20，萍末是璃月角色，依永与和声全队获得100%效果
     data: {
-      dmg: ({ params }) => Math.min(40, Math.round((params.Pingmo_atk ?? 2500) / 100 * 1.6 * 10) / 10),
-      aPlus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? 2500, (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.5 : 1)) : 0,
-      a2Plus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? 2500, (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.5 : 1)) : 0,
-      a3Plus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? 2500, (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.5 : 1)) : 0,
+      atkPct: (ds) => getMutexPassiveValue('依永', 'atkPct', 'Pingmo', ds.params, ds) +
+        (ds.params.qixuan_heyi !== false && (ds.params.pingmo_qixuan || !!QIXUAN_ALIGN[getEngName((ds.characterName || '').replace(/Pro$/, ''))]) ? 30 : 0),
+      dmg: (ds) => Math.min(40, Math.round((ds.params.Pingmo_atk ?? ((ds.params.Pingmo_mid || ds.params.Pingmo_best) ? 3000 : 2500)) / 100 * 1.6 * 10) / 10) +
+        getMutexPassiveValue('和声', 'dmg', 'Pingmo', ds.params, ds),
+      aPlus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? ((params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500), (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.6 : 1)) : 0,
+      a2Plus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? ((params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500), (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.6 : 1)) : 0,
+      a3Plus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? ((params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500), (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.6 : 1)) : 0,
       enemyDef: ({ params }) => params.Pingmo_best ? 30 : 0,
       cdmg: ({ params }) => params.Pingmo_best ? 100 : 0
     }

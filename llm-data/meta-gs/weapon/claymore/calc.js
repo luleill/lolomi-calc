@@ -281,5 +281,12 @@ export default function (step, staticStep) {
         stellarConduct: step(20 * 2, 5 * 2),
       }
     }],
+    炎烈狮牙: {
+      // 默认触发加攻，切上场的伤害不考虑
+      title: '处于后台5秒后攻击力提升[atkPct]%',
+      refine: {
+        atkPct: step(20)
+      }
+    },
   }
 }
