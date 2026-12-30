@@ -81,8 +81,8 @@ export default class ProfileDmgLite {
   }
 
   // 获取buff列表
-  getBuffs (buffs) {
-    return DmgBuffs.getBuffs(this.profile, buffs, this.game)
+  getBuffs (buffs, isolated = false) {
+    return DmgBuffs.getBuffs(this.profile, buffs, this.game, isolated)
   }
 
   async getCalcRule () {
@@ -123,20 +123,24 @@ export default class ProfileDmgLite {
     return false
   }
 
-  async calcData ({ enemyLv = 103, mode = 'profile', dmgIdx = 0, idxIsInput = false }) {
+  async calcData ({ enemyLv = 103, mode = 'profile', dmgIdx = 0, idxIsInput = false, targetIdx, preloadedRule }) {
     if (!this.char || !this.profile) {
       return false
     }
     let { profile } = this
     let { game } = this.char
-    let charCalcData = await this.getCalcRule()
+    const isolated = mode === 'target' || !!preloadedRule
+    if (mode === 'target' && (!Number.isInteger(targetIdx) || targetIdx < 0)) {
+      throw new MiaoError('计算目标序号无效')
+    }
+    let charCalcData = preloadedRule || await this.getCalcRule()
     // 正文与本次命座对比共用这一版规则，避免计算期间保存文件后混用版本
     this.ruleSnapshot = charCalcData
 
     if (!charCalcData) {
       return false
     }
-    let { createdBy, buffs, details, defParams, mainAttr, defDmgIdx, defDmgKey, enemyName } = charCalcData
+    let { createdBy, buffs, details, defParams, mainAttr, defDmgIdx, defDmgKey, enemyName } = isolated ? lodash.cloneDeep(charCalcData) : charCalcData
 
     // 如果 lolomi 角色数据缺失则由 miao 兜底
     this.char.detail = LlmCharMeta.getDetail(this.char.name, this.isTraveler ? profile.elem : '')
@@ -164,7 +168,7 @@ export default class ProfileDmgLite {
 
     let originalAttr = DmgAttr.getAttr({ id, weapon, attr, char: this.char, game })
 
-    buffs = this.getBuffs(buffs)
+    buffs = this.getBuffs(buffs, isolated)
 
     let { msg } = DmgAttr.calcAttr({ originalAttr, buffs, artis, meta, params: defParams || {}, game })
     let msgList = []
@@ -182,7 +186,9 @@ export default class ProfileDmgLite {
       dmgIdx = defDmgIdx > -1 ? defDmgIdx : 0
     }
 
+    const defaultIdx = defDmgKey ? Object.entries(details || {}).find(([, detail]) => detail?.dmgKey === defDmgKey)?.[0] : defDmgIdx
     lodash.forEach(details, (detail, detailSysIdx) => {
+      if (mode === 'target' && Number(detailSysIdx) !== targetIdx) return
       if (mode === 'single') {
         if (defDmgKey) {
           if (detail.dmgKey !== defDmgKey) {
@@ -222,6 +228,7 @@ export default class ProfileDmgLite {
         detail.userIdx = detailMap.length
         detailMap.push(detail)
         ret.push({
+          idx: detailSysIdx,
           title: typeof detail.title === 'function' ? detail.title(ds) : detail.title,
           ...basicDmgRet
         })
@@ -279,6 +286,7 @@ export default class ProfileDmgLite {
             game
           })
           let ds = lodash.merge({ talent }, DmgAttr.getDs(attr, meta, params))
+          ds.artis = artis
           let dmg = DmgCalc.getDmgFn({ ds, attr, level: profile.level, enemyLv, game, params })
           if (detail.dmg) {
             let dmgCalcRet = detail.dmg(ds, dmg)
@@ -292,10 +300,11 @@ export default class ProfileDmgLite {
       })
     }
 
-    if (mode === 'single') {
-      return ret[0]
+    if (mode === 'single' || mode === 'target') {
+      return ret[0] || false
     }
     return {
+      defaultIdx: Number(defaultIdx) >= 0 ? Number(defaultIdx) : (ret[0]?.idx ?? -1),
       ret,
       msg: msgList[idxIsInput ? dmgIdx : (defDmgIdx > -1 ? defDmgIdx : dmgIdx)] || msg,
       msgList,
