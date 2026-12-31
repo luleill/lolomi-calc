@@ -84,6 +84,16 @@ export const helpList = [
       },
       {
         icon: 81,
+        title: '#真实队友启用',
+        desc: 'lolomi队伍伤害以本地UID真实队友数据进行计算'
+      },
+      {
+        icon: 81,
+        title: '#真实队友停用',
+        desc: '停用真实队友，统一使用默认预设队友进行计算'
+      },
+      {
+        icon: 81,
         title: '#更新洛洛米',
         desc: '标准更新，更新成功自动重启'
       },

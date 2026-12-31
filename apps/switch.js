@@ -25,6 +25,10 @@ export class feedback extends plugin {
           reg: '^#命座对比(停用|关闭|启用|开启)$',
           fnc: 'toggleConsCompare',
           permission: 'master'
+        }, {
+          reg: '^#真实队友(停用|关闭|启用|开启)$',
+          fnc: 'toggleRealTeam',
+          permission: 'master'
         }
       ]
     })
@@ -70,14 +74,32 @@ export class feedback extends plugin {
     try {
       const configData = fs.readFileSync(configPath, 'utf8')
       const config = YAML.parse(configData)
-      
+
       const enable = this.e.msg.includes('启用') || this.e.msg.includes('开启')
       config.conscompare = enable
-      
+
       fs.writeFileSync(configPath, YAML.stringify(config), 'utf8')
-      
+
       const statusText = enable ? '启用' : '停用'
       this.e.reply(`已${statusText}lolomi-calc面板命座对比~重启后生效~`)
+    } catch (error) {
+      logger.error('保存配置失败:', error)
+    }
+    return true
+  }
+
+  async toggleRealTeam() {
+    try {
+      const configData = fs.readFileSync(configPath, 'utf8')
+      const config = YAML.parse(configData)
+
+      const enable = this.e.msg.includes('启用') || this.e.msg.includes('开启')
+      config.realtimeteam = enable
+
+      fs.writeFileSync(configPath, YAML.stringify(config), 'utf8')
+
+      const statusText = enable ? '启用' : '停用'
+      this.e.reply(`已${statusText}lolomi-calc组队真实队友面板计算~重启后生效~`)
     } catch (error) {
       logger.error('保存配置失败:', error)
     }

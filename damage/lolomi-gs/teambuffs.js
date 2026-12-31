@@ -37,7 +37,12 @@ const MUTEX_WEAPON_PASSIVES = [
         'Valeriy'  // 瓦列里
       ].map(char => ({
         char,
-        getValue: (params) => params[`${char}_best`] ? 40 : params[`${char}_mid`] ? 20 : 0
+        // RealTeam：队友真实面板持有终末时注入 [char]_elegyRefine（-1 = 未携带，归零防白给一份），无面板时沿用档位预设
+        getValue: (params) => {
+          const elegyRefine = params[`${char}_elegyRefine`]
+          if (elegyRefine != null) return elegyRefine < 0 ? 0 : [20, 25, 30, 35, 40][Math.min(elegyRefine * 1, 4)]
+          return params[`${char}_best`] ? 40 : params[`${char}_mid`] ? 20 : 0
+        }
       }))
     ]
   },
@@ -47,7 +52,7 @@ const MUTEX_WEAPON_PASSIVES = [
     field: 'atkPct',
     providers: [
       { char: '__mainWeapon__', weaponNames: ['吹葭'], getValue: (ds) => [20, 25, 30, 35, 40][Math.min(ds.refine || 0, 4)] },
-      { char: 'Pingmo', getValue: (params) => params.Pingmo_best ? 40 : params.Pingmo_mid ? 20 : 0 }
+      { char: 'Pingmo', getValue: (params) => params.Pingmo_chuijiaRefine != null ? (params.Pingmo_chuijiaRefine < 0 ? 0 : [20, 25, 30, 35, 40][Math.min(params.Pingmo_chuijiaRefine * 1, 4)]) : (params.Pingmo_best ? 40 : params.Pingmo_mid ? 20 : 0) }
     ]
   },
   {
@@ -56,7 +61,7 @@ const MUTEX_WEAPON_PASSIVES = [
     field: 'dmg',
     providers: [
       { char: '__mainWeapon__', weaponNames: ['吹葭'], getValue: (ds) => [20, 27, 34, 41, 48][Math.min(ds.refine || 0, 4)] },
-      { char: 'Pingmo', getValue: (params) => params.Pingmo_best ? 48 : params.Pingmo_mid ? 20 : 0 }
+      { char: 'Pingmo', getValue: (params) => params.Pingmo_chuijiaRefine != null ? (params.Pingmo_chuijiaRefine < 0 ? 0 : [20, 27, 34, 41, 48][Math.min(params.Pingmo_chuijiaRefine * 1, 4)]) : (params.Pingmo_best ? 48 : params.Pingmo_mid ? 20 : 0) }
     ]
   }
   // 预留，遇到有其他武器冲突的时候再加
@@ -124,6 +129,12 @@ const artiEffectActive = (paramKey, params, artis) => {
 }
 
 /**
+ * RealTeam 会为命中的真实队友注入 [char]_cons，按实际命座判定命座类增益是否成立
+ * 无真实面板时返回 true，完全沿用条目原有的预设档位
+ */
+const realConsOk = (params, char, need) => params[`${char}_cons`] == null || params[`${char}_cons`] >= need
+
+/**
  * 队伍水冰角色计数：爱可菲天赋按人数分档减水冰抗
  * 1/2/3/4人 → 5%/10%/15%/55%
  */
@@ -145,6 +156,41 @@ const isPureHydroDendro = (params, element) => {
   if (!names.every(n => HYDRO_TEAMMATES.includes(n) || DENDRO_TEAMMATES.includes(n))) return false
   const otherSide = element === '水' ? DENDRO_TEAMMATES : HYDRO_TEAMMATES
   return names.some(n => otherSide.includes(n))
+}
+
+// 叶洛亚「狩魔者的黄昏」按队伍中水/岩角色数量分档，含当前前台角色
+const HYDRO_GEO_TEAMMATES = [
+  '芭芭拉', '行秋', '达达利亚', '莫娜', '珊瑚宫心海', '夜兰', '神里绫人', '妮露', '坎蒂丝', '那维莱特', '芙宁娜', '希格雯', '玛拉妮', '塔利雅', '爱诺', '哥伦比娅', '沃雅妮莎', '萍末',
+  '凝光', '钟离', '诺艾尔', '阿贝多', '五郎', '荒泷一斗', '云堇', '娜维娅', '千织', '卡齐娜', '希诺宁', '兹白', '叶洛亚', '莉奈娅'
+].map(getEngName)
+const hydroGeoCount = (params, element) => Math.min(3, ((element === '水' || element === '岩') ? 1 : 0) +
+  HYDRO_GEO_TEAMMATES.filter(n => params[`${n}_best`] || params[`${n}_mid`] || params[`${n}_low`]).length)
+
+// 叶洛亚「夜莺之歌」：Q表比例 × 真实精通 + 「狩魔者的黄昏」人数被动
+const illugaNightSong = (params, element, type) => {
+  const ratio = type === 'rock' ? params.Illuga_qRockRatio : params.Illuga_qLunarRatio
+  const mastery = params.Illuga_qMastery
+  if (ratio != null && mastery != null) {
+    const count = hydroGeoCount(params, element)
+    const passive = (type === 'rock' ? [7, 14, 24] : [48, 96, 160])[Math.max(0, count - 1)]
+    return Math.round(mastery * (ratio + passive) / 100)
+  }
+  return type === 'rock' ? 950 : 6400
+}
+
+// 芙宁娜：Q比例 × 气氛值；1命起气氛值上限由300提升至400
+const furinaDmg = ({ params }) => {
+  const ratio = params.Furina_dmgRatio ?? (params.Furina_best ? 0.31 : 0.25)
+  const cons = params.Furina_cons ?? (params.Furina_best ? 6 : params.Furina_mid ? 2 : 0)
+  const atmosphere = params.Furina_atmosphere ?? (cons >= 1 ? 400 : 300)
+  return Math.round(ratio * atmosphere * 10) / 10
+}
+
+// 萍末「涤尘」：保留启玄/命座门控，真实面板注入优先
+const pingmoDichenPlus = ({ params }) => {
+  if (!((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan)) return 0
+  if (params.Pingmo_dichenPlus != null) return params.Pingmo_dichenPlus
+  return Math.round(Math.min(params.Pingmo_atk ?? ((params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500), (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.6 : 1))
 }
 
 /**
@@ -190,7 +236,7 @@ const qixuanHeyi = (params = {}, selfEng = '') => {
  */
 const LIMITED_PLUS = {
   Nicole: {
-    plus: ({ params }) => params.Nicole_best ? 3500 : 0,
+    plus: ({ params }) => params.Nicole_atkPlus ?? (params.Nicole_best ? 3500 : 0),
     limit: 8
   },
   Durin: {
@@ -198,23 +244,23 @@ const LIMITED_PLUS = {
     limit: ({ params }) => params.Durin_best ? 28 : 20
   },
   Citlali: {
-    plus: ({ params }) => params.Citlali_best ? 3000 : params.Citlali_mid ? 2600 : 0,
+    plus: ({ params }) => params.Citlali_aPlus ?? (params.Citlali_best ? 3000 : params.Citlali_mid ? 2600 : 0),
     limit: 13
   },
   Xilonen: {
-    plus: ({ params }) => params.Xilonen_best ? 2600 : 0,
+    plus: ({ params }) => params.Xilonen_aPlus ?? (params.Xilonen_best ? 2600 : 0),
     limit: 6
   },
   Escoffier: {
-    plus: ({ params, element }) => (params.Escoffier_best && element === '冰') ? 9600 : (params.Escoffier_mid && element === '冰') ? 8400 : 0,
+    plus: ({ params, element }) => element === '冰' ? (params.Escoffier_atk ? Math.round(params.Escoffier_atk * 2.4) : (params.Escoffier_best ? 9600 : params.Escoffier_mid ? 8400 : 0)) : 0,
     limit: 5
   },
   XianYun: {
-    plus: ({ params }) => (params.XianYun_best || params.XianYun_mid) ? 18000 : params.XianYun_low ? 7000 : 0,
+    plus: ({ params }) => params.XianYun_a3Plus ?? ((params.XianYun_best || params.XianYun_mid) ? 18000 : params.XianYun_low ? 7000 : 0),
     limit: 8
   },
   ShenHe: {
-    plus: ({ params }) => params.ShenHe_best ? 5000 : params.ShenHe_mid ? 3500 : params.ShenHe_low ? 3000 : 0,
+    plus: ({ params }) => params.ShenHe_atkPlus ?? (params.ShenHe_best ? 5000 : params.ShenHe_mid ? 3500 : params.ShenHe_low ? 3000 : 0),
     limit: ({ params }) => params.ShenHe_best ? Infinity : 7
   },
   QiQi: {
@@ -226,19 +272,19 @@ const LIMITED_PLUS = {
     limit: 18
   },
   Illuga: {
-    plus: 950,
-    fyPlus: 6400,
+    plus: ({ params, element }) => illugaNightSong(params, element, 'rock'),
+    fyPlus: ({ params, element }) => illugaNightSong(params, element, 'lunar'),
     limit: 36
   },
   Lauma: {
-    plus: ({ params }) => (params.Lauma_best || params.Lauma_mid) ? 9600 : params.Lauma_low ? 4000 : 0,
+    plus: ({ params }) => params.Lauma_fyplus ?? ((params.Lauma_best || params.Lauma_mid) ? 9600 : params.Lauma_low ? 4000 : 0),
     limit: ({ params }) => params.Lauma_best ? Infinity : 24
   },
   Vodyanitsa: {
     // 高中配默认6万5血吃满上限，低配默认6万血
-    plus: ({ params, element }) => (element === '水' || element === '冰') ? ((params.Vodyanitsa_best || params.Vodyanitsa_mid) ? 3500 : params.Vodyanitsa_low ? 2800 : 0) : 0,
+    plus: ({ params, element }) => (element === '水' || element === '冰') ? (params.Vodyanitsa_hp ? Math.round(Math.max(0, Math.min((params.Vodyanitsa_hp - 40000) / 1000 * 140, 3500))) : ((params.Vodyanitsa_best || params.Vodyanitsa_mid) ? 3500 : params.Vodyanitsa_low ? 2800 : 0)) : 0,
     // 星扩散基础值对风/冰主C星扩散生效，星超导主C星超导反应传 noStarSwirlFy 移除这个buff
-    fyPlus: ({ params, element }) => (element === '风' || element === '冰') && !params.noStarSwirlFy ? ((params.Vodyanitsa_best || params.Vodyanitsa_mid) ? 6500 : params.Vodyanitsa_low ? 5200 : 0) : 0,
+    fyPlus: ({ params, element }) => (element === '风' || element === '冰') && !params.noStarSwirlFy ? (params.Vodyanitsa_hp ? Math.round(Math.max(0, Math.min((params.Vodyanitsa_hp - 40000) / 1000 * 260, 6500))) : ((params.Vodyanitsa_best || params.Vodyanitsa_mid) ? 6500 : params.Vodyanitsa_low ? 5200 : 0)) : 0,
     limit: 25
   },
   Valeriy: {
@@ -248,11 +294,11 @@ const LIMITED_PLUS = {
     // 势能默认100，可传 Valeriy_potential
     plus: ({ params, element }) => element === '雷' && (params.Valeriy_low || params.Valeriy_mid || params.Valeriy_best)
       ? (params.Valeriy_atk ?? ((params.Valeriy_best || params.Valeriy_mid) ? 2800 : 2500))
-        * (51.68 + (params.Valeriy_noHuiying ? 0.3 : 0.9) * (params.Valeriy_potential ?? 100)) / 100
+        * ((params.Valeriy_electroRatio ?? 51.68) + (params.Valeriy_noHuiying ? 0.3 : 0.9) * (params.Valeriy_potential ?? 100)) / 100
       : 0,
     fyPlus: ({ params, element }) => element === '雷' && (params.Valeriy_low || params.Valeriy_mid || params.Valeriy_best)
       ? (params.Valeriy_atk ?? ((params.Valeriy_best || params.Valeriy_mid) ? 2800 : 2500))
-        * (155.04 + (params.Valeriy_noHuiying ? 0.3 : 0.9) * (params.Valeriy_potential ?? 100)) / 100
+        * ((params.Valeriy_stellarRatio ?? 155.04) + (params.Valeriy_noHuiying ? 0.3 : 0.9) * (params.Valeriy_potential ?? 100)) / 100
       : 0,
     limit: 15
   },
@@ -519,7 +565,7 @@ let TeamBuff = [
         return 0
       },
       atkPct: (ds) => getMutexPassiveValue('千年的大乐章', 'atkPct', 'Venti', ds.params, ds),
-      mastery: ({ params }) => params.Venti_best ? 200 : params.Venti_mid ? 100 : 0
+      mastery: ({ params }) => params.Venti_mastery ?? (params.Venti_best ? 200 : params.Venti_mid ? 100 : 0)
     }
   },
   {
@@ -543,7 +589,8 @@ let TeamBuff = [
         return hexenCount(params) >= 2 ? 35 : 20
       },
       atkPct: ({ params }) => {
-        const base = params.Durin_best ? 32 : params.Durin_mid ? 16 : 0
+        // 专武黑蚀加攻16~32%按精炼注入, 未带→ 0; 魔导秘仪×1.75 沿用
+        const base = params.Durin_weaponAtkPct ?? (params.Durin_best ? 32 : params.Durin_mid ? 16 : 0)
         return hexenCount(params) >= 2 ? base * 1.75 : base
       }
     }
@@ -576,10 +623,11 @@ let TeamBuff = [
     // 6命 单手剑，双手剑，长柄武器获得15%火伤
     data: {
       atkPlus: ({ params }) =>
-        params.Bennett_best ? 139 * 865.2 / 100 :
+        params.Bennett_atkPlus ??
+        (params.Bennett_best ? 139 * 865.2 / 100 :
         params.Bennett_mid ? 139 * 756.2 / 100 :
-        params.Bennett_low ? 139 * 645.2 / 100 : 0,
-      dmg: ({ weaponTypeName, element }) => (['单手剑', '双手剑', '长柄武器'].includes(weaponTypeName) && element === '火') ? 15 : 0
+        params.Bennett_low ? 139 * 645.2 / 100 : 0),
+      dmg: ({ weaponTypeName, element, params }) => (['单手剑', '双手剑', '长柄武器'].includes(weaponTypeName) && element === '火') ? (params.Bennett_fireDmg ?? 15) : 0
     }
   },
   {
@@ -590,17 +638,18 @@ let TeamBuff = [
     // 6命 火伤加成15
     data: {
       atkPct: 10,
-      dmg: ({ element }) => element === '火' ? 15 : 0,
-      kx: ({ element }) => element === '火' ? 15 : 0
+      // 命座部分：预设沿用原口径，真实面板按 XiangLing_cons 门控
+      dmg: ({ params, element }) => element === '火' && realConsOk(params, 'XiangLing', 6) ? 15 : 0,
+      kx: ({ params, element }) => element === '火' && realConsOk(params, 'XiangLing', 1) ? 15 : 0
     }
   },
   {
     check: ({ params }) => params.Mika_low || params.Mika_mid || params.Mika_best,
     title: '米卡',
-    // 6命必须，所有带米卡的物理队伍默认米卡满命
+    // 6命必须，所有带米卡的物理队伍默认米卡满命（真实面板例外：按 Mika_cons 判是否满命）
     data: {
-      phy: 40,
-      cdmg: 60
+      phy: ({ params }) => realConsOk(params, 'Mika', 6) ? 40 : 0,
+      cdmg: ({ params }) => realConsOk(params, 'Mika', 6) ? 60 : 0
     }
   },
   {
@@ -614,16 +663,10 @@ let TeamBuff = [
   {
     check: ({ params }) => params.Furina_low || params.Furina_mid || params.Furina_best,
     title: '芙宁娜',
-    // Q增伤 高配124 中配100 低配75
+    // Q增伤：真实Q等级比例 × 真实命座对应的气氛值上限
     data: {
-      dmg: ({ params }) =>
-        params.Furina_best ? 124 :
-        params.Furina_mid ? 100 :
-        params.Furina_low ? 75 : 0,
-      phy: ({ params }) =>
-        params.Furina_best ? 124 :
-        params.Furina_mid ? 100 :
-        params.Furina_low ? 75 : 0
+      dmg: furinaDmg,
+      phy: furinaDmg
     }
   },
   {
@@ -659,7 +702,7 @@ let TeamBuff = [
       a3Plus: LIMITED_PLUS.Escoffier.plus,
       ePlus: LIMITED_PLUS.Escoffier.plus,
       qPlus: LIMITED_PLUS.Escoffier.plus,
-      atkPct: ({ params }) => params.Escoffier_best ? 64 : params.Escoffier_mid ? 32 : 0
+      atkPct: ({ params }) => params.Escoffier_weaponAtkPct ?? (params.Escoffier_best ? 64 : params.Escoffier_mid ? 32 : 0)
     }
   },
   {
@@ -671,12 +714,13 @@ let TeamBuff = [
     // 终末：精五加40，加精通200，精一加攻20，加精通100
     data: {
       atkPlus: ({ params }) =>
-        params.Sara_best ? 91.29 * 803 / 100 :
+        params.Sara_atkPlus ??
+        (params.Sara_best ? 91.29 * 803 / 100 :
         params.Sara_mid ? 91.29 * 803 / 100 :
-        params.Sara_low ? 91.29 * 649 / 100 : 0,
-      cdmg: ({ element }) => element === '雷' ? 60 : 0,
+        params.Sara_low ? 91.29 * 649 / 100 : 0),
+      cdmg: ({ element, params }) => element === '雷' ? (params.Sara_cdmg ?? 60) : 0,
       atkPct: (ds) => getMutexPassiveValue('千年的大乐章', 'atkPct', 'Sara', ds.params, ds),
-      mastery: ({ params }) => params.Sara_best ? 200 : params.Sara_mid ? 100 : 0
+      mastery: ({ params }) => params.Sara_mastery ?? (params.Sara_best ? 200 : params.Sara_mid ? 100 : 0)
     }
   },
   {
@@ -689,7 +733,7 @@ let TeamBuff = [
     // 2命 莫娜重击命中全队精通加80
     // 4命 全队暴击加15，仅魔导角色爆伤加15
     data: {
-      dmg: 60,
+      dmg: ({ params }) => params.Mona_dmg ?? 60,
       swirl: ({ params }) => params.Mona_best || params.Mona_mid ? 15 : 0,
       electroCharged: ({ params }) => params.Mona_best || params.Mona_mid ? 15 : 0,
       lunarCharged: ({ params }) => params.Mona_best || params.Mona_mid ? 15 : 0,
@@ -720,10 +764,13 @@ let TeamBuff = [
         // 考虑到可以通过附魔，其他元素角色也能打出蒸发和融化反应
         // 不限制水火角色，如果有队伍带茜特菈莉辅助但是不打蒸发和融化，伤害就会异常高很多
         // const isHydroOrPyro = element === '火' || element === '水';
-        return (params.Citlali_best || params.Citlali_mid) ? 40 : 20;
+        return (params.Citlali_best || params.Citlali_mid) ? 40 : 20
       },
       dmg: ({ params }) => {
-        return params.Citlali_best ? 116 : params.Citlali_mid ? 28 : 0;
+        // 6命水火增伤60 + 专武祭星者之望
+        const consPart = params.Citlali_best ? 60 : 0
+        const weaponPart = params.Citlali_weaponDmg ?? (params.Citlali_best ? 56 : params.Citlali_mid ? 28 : 0)
+        return consPart + weaponPart
       }
     },
   },
@@ -736,7 +783,8 @@ let TeamBuff = [
     data: {
       mastery: ({ params }) => (params.Kazuha_best || params.Kazuha_mid) ? 200 : 0,
       atkPct: (ds) => getMutexPassiveValue('千年的大乐章', 'atkPct', 'Kazuha', ds.params, ds),
-      dmg: ({ params }) => params.Kazuha_best ? 72 : params.Kazuha_mid ? 56 : 32
+      dmg: ({ params }) => (params.Kazuha_dmg ?? (params.Kazuha_best || params.Kazuha_mid ? 40 : 32))
+        + (params.Kazuha_cangguDmg ?? (params.Kazuha_best ? 32 : params.Kazuha_mid ? 16 : 0))
     }
   },
   {
@@ -747,9 +795,9 @@ let TeamBuff = [
     // 天赋 队友固定加精通50，基于砂糖精通的20%提供精通加成
     // 天赋魔导秘仪 E提供增伤5.71，Q魔导角色额外增伤7.14
     // 6命 20对应元素增伤，魔导角色额外增伤8.57
-    //     6命要元素转化才能增伤，暂时默认直接增伤20，不考虑岩草风带砂糖的特殊情况
+    // 6命要元素转化才能增伤，暂时默认直接增伤20，不考虑岩草风带砂糖的特殊情况
     data: {
-      mastery: ({ params }) => params.Sucrose_best ? 210 : params.Sucrose_mid ? 190 : 170,
+      mastery: ({ params }) => params.Sucrose_mastery ?? (params.Sucrose_best ? 210 : params.Sucrose_mid ? 190 : 170),
       dmg: ({ params }) => {
         let v = 0
         if (hexenCount(params) >= 2) {
@@ -797,7 +845,7 @@ let TeamBuff = [
     data: { 
       a3Plus: LIMITED_PLUS.XianYun.plus,
       cpct: 6,
-      a3Dmg: ({ params }) => params.XianYun_best ? 80 : params.XianYun_mid ? 28 : 0
+      a3Dmg: ({ params }) => params.XianYun_weaponA3Dmg ?? (params.XianYun_best ? 80 : params.XianYun_mid ? 28 : 0)
     } 
   },
   {
@@ -809,7 +857,7 @@ let TeamBuff = [
     // 圣显之钥 精五基于生命0.4提供精通，精一基于生命0.2提供精通
     data: {
       mastery: ({ params, element }) => {
-        const weaponMastery = params.Nilou_best ? 320 : params.Nilou_mid ? 130 : 0
+        const weaponMastery = params.Nilou_mastery ?? (params.Nilou_best ? 320 : params.Nilou_mid ? 130 : 0)
         return weaponMastery + (isPureHydroDendro(params, element) ? 100 : 0)
       },
       kx: ({ params, element }) => {
@@ -826,11 +874,12 @@ let TeamBuff = [
     // 专武 精五月感电增伤80，精一增伤40
     data: {
       lunarCharged: ({ params }) => {
-        if (params.Ineffa_best) return 130;
-        if (params.Ineffa_mid) return 90;
-        return 0;
+        // 1命月感电增伤50+ 专武支离轮光
+        const consPart = (params.Ineffa_best || params.Ineffa_mid) ? 50 : 0
+        const weaponPart = params.Ineffa_lunarWeapon ?? (params.Ineffa_best ? 80 : params.Ineffa_mid ? 40 : 0)
+        return consPart + weaponPart
       },
-      mastery: ({ params }) => params.Ineffa_best ? 180 : params.Ineffa_mid ? 150 : 120,
+      mastery: ({ params }) => params.Ineffa_mastery ?? (params.Ineffa_best ? 180 : params.Ineffa_mid ? 150 : 120),
       fypct: 14
     }
   },
@@ -859,15 +908,15 @@ let TeamBuff = [
     // 4命 普攻/重击/下落基础值增伤
     // 专武岩峰巡歌：默认叠满，精五51.2/精一25.6元素增伤
     data: {
-      // 三岩等转化采样不足两枚的后台辅助队，可显式要求2命岩采样常驻；未传参数维持原配队口径。
-      kx: ({ params }) => params.Xilonen_require_c2 && !(params.Xilonen_mid || params.Xilonen_best)
-        ? 0 : params.Xilonen_best ? 45 : (params.Xilonen_mid || params.Xilonen_low) ? 36 : 0,
+      kx: ({ params }) => {
+        if (params.Xilonen_require_c2 && !(params.Xilonen_mid || params.Xilonen_best)) return 0
+        return params.Xilonen_kx ?? (params.Xilonen_best ? 45 : (params.Xilonen_mid || params.Xilonen_low) ? 36 : 0)
+      },
       hpPct: ({ params }) => (params.Xilonen_hydro && (params.Xilonen_best || params.Xilonen_mid)) ? 45 : 0,
       atkPct: ({ params }) => (params.Xilonen_pyro && (params.Xilonen_best || params.Xilonen_mid)) ? 45 : 0,
       dmg: ({ params, element }) => {
         let v = (element === '岩' && (params.Xilonen_best || params.Xilonen_mid)) ? 50 : 0
-        if (params.Xilonen_best) v += 51.2
-        else if (params.Xilonen_mid) v += 25.6
+        v += params.Xilonen_weaponDmg ?? (params.Xilonen_best ? 51.2 : params.Xilonen_mid ? 25.6 : 0)
         return v
       },
       cdmg: ({ params }) => (params.Xilonen_cryo && (params.Xilonen_best || params.Xilonen_mid)) ? 60 : 0,
@@ -906,7 +955,7 @@ let TeamBuff = [
     data: {
       dmg: 15,
       hpPct: ({ params }) => params.YeLan_best ? 20 : 0,
-      mastery: ({ params }) => params.YeLan_best ? 200 : params.YeLan_mid ? 100 : 0,
+      mastery: ({ params }) => params.YeLan_mastery ?? (params.YeLan_best ? 200 : params.YeLan_mid ? 100 : 0),
       atkPct: (ds) => getMutexPassiveValue('千年的大乐章', 'atkPct', 'YeLan', ds.params, ds)
     }
   },
@@ -926,10 +975,10 @@ let TeamBuff = [
     // 专武：精五全队加精通48，精一40
     data: {
       mastery: ({ params }) => {
-        if (params.Nahida_best) return 298;
-        if (params.Nahida_mid) return 290;
-        if (params.Nahida_low) return 200;
-        return 0;
+        // Q+C2基于精通加成(250/250/200) + 专武千夜浮梦全队精通40~48
+        const cons = params.Nahida_best ? 250 : params.Nahida_mid ? 250 : params.Nahida_low ? 200 : 0
+        const weapon = params.Nahida_weaponMastery ?? (params.Nahida_best ? 48 : params.Nahida_mid ? 40 : 0)
+        return cons + weapon
       },
       enemyDef: ({ params, element }) => (params.Nahida_best || params.Nahida_mid) && element === '雷' ? 30 : 0,
       lunarBloomCpct: ({ params }) => (params.Nahida_best || params.Nahida_mid) ? 10 : 0,
@@ -945,15 +994,15 @@ let TeamBuff = [
     // 6命风伤暴伤加40
     // 终末：精五加40，加精通200，精一加攻20，加精通100
     data: {
-      aPlus: ({ element }) => element === '风' ? 258 : 0,
-      a2Plus: ({ element }) => element === '风' ? 258 : 0,
-      a3Plus: ({ element }) => element === '风' ? 258 : 0,
-      ePlus: ({ element }) => element === '风' ? 258 : 0,
-      qPlus: ({ element }) => element === '风' ? 258 : 0,
-      cdmg: ({ element }) => element === '风' ? 40 : 0,
+      aPlus: ({ element, params }) => element === '风' ? (params.Faruzan_basePlus ?? 258) : 0,
+      a2Plus: ({ element, params }) => element === '风' ? (params.Faruzan_basePlus ?? 258) : 0,
+      a3Plus: ({ element, params }) => element === '风' ? (params.Faruzan_basePlus ?? 258) : 0,
+      ePlus: ({ element, params }) => element === '风' ? (params.Faruzan_basePlus ?? 258) : 0,
+      qPlus: ({ element, params }) => element === '风' ? (params.Faruzan_basePlus ?? 258) : 0,
+      cdmg: ({ element, params }) => element === '风' ? (params.Faruzan_cdmg ?? 40) : 0,
       kx: ({ element }) => (element === '风') ? 30 : 0,
-      dmg: ({ element }) => element === '风' ? 38.3 : 0,
-      mastery: ({ params }) => params.Faruzan_best ? 200 : params.Faruzan_mid ? 100 : 0,
+      dmg: ({ element, params }) => element === '风' ? (params.Faruzan_dmg ?? 38.3) : 0,
+      mastery: ({ params }) => params.Faruzan_mastery ?? (params.Faruzan_best ? 200 : params.Faruzan_mid ? 100 : 0),
       atkPct: (ds) => getMutexPassiveValue('千年的大乐章', 'atkPct', 'Faruzan', ds.params, ds),
     }
   },
@@ -965,9 +1014,9 @@ let TeamBuff = [
     // 2命加攻30，6命增伤25
     // 香韵：精五加攻64，精一加攻32
     data: {
-      atkPlus: 810,
+      atkPlus: ({ params }) => params.Iansan_atkPlus ?? 810,
       atkPct: ({ params }) => params.Iansan_best ? 94 : params.Iansan_mid ? 62 : params.Iansan_low ? 30 : 0,
-      dmg: 25,
+      dmg: ({ params }) => params.Iansan_dmg ?? 25,
     }
   },
   {
@@ -975,7 +1024,7 @@ let TeamBuff = [
     title: '欧洛伦',
     // 6命：显象超感触发后场上角色攻击力+10%，默认满层3层30%
     data: {
-      atkPct: 30,
+      atkPct: ({ params }) => realConsOk(params, 'Ororon', 6) ? 30 : 0,
     }
   },
   {
@@ -996,7 +1045,8 @@ let TeamBuff = [
     check: ({ params }) => params.Aino_low || params.Aino_mid || params.Aino_best,
     title: function (ds) {
       const segs = []
-      if (this.data.mastery) segs.push(`精通提升${this.data.mastery}`)
+      const mastery = this.data.mastery(ds)
+      if (mastery) segs.push(`精通提升${mastery}`)
       const lunar = this.data.lunarBloom(ds)
       if (lunar) segs.push(`月曜增伤${lunar}%`)
       return segs.length ? '爱诺：' + segs.join('，') : '爱诺'
@@ -1004,7 +1054,7 @@ let TeamBuff = [
     // 1命加80精通
     // 6命满辉月曜增伤35
     data: {
-      mastery: 80,
+      mastery: ({ params }) => realConsOk(params, 'Aino', 1) ? 80 : 0,
       lunarBloom: ({ params }) => (params.Moonsign || 0) >= 2 ? 35 : 0,
       lunarCharged: ({ params }) => (params.Moonsign || 0) >= 2 ? 35 : 0,
       lunarCrystallize: ({ params }) => (params.Moonsign || 0) >= 2 ? 35 : 0
@@ -1021,12 +1071,12 @@ let TeamBuff = [
     // 6命：月绽放擢升25
     // 专武：精五月绽放增伤80，精一40
     data: {
-      kx: ({ params, element }) => (element === '水' || element === '草') ? (params.Lauma_best ? 34 : (params.Lauma_mid || params.Lauma_low) ? 25 : 0) : 0,
+      kx: ({ params, element }) => (element === '水' || element === '草') ? (params.Lauma_kx ?? (params.Lauma_best ? 34 : (params.Lauma_mid || params.Lauma_low) ? 25 : 0)) : 0,
       fyplus: LIMITED_PLUS.Lauma.plus,
       lunarBloom: ({ params }) => {
-        if (params.Lauma_best) return 120;
-        if (params.Lauma_mid) return 80;
-        return 0;
+        const cons = (params.Lauma_best || params.Lauma_mid) ? 40 : 0
+        const weapon = params.Lauma_weaponLunarBloom ?? (params.Lauma_best ? 80 : params.Lauma_mid ? 40 : 0)
+        return cons + weapon
       },
       elevated: ({ params }) => params.Lauma_best ? 25 : 0,
       lunarBloomCpct: ({ params }) => (params.Moonsign || 0) >= 2 ? 10 : 0,
@@ -1042,12 +1092,12 @@ let TeamBuff = [
     // 6命暴伤加80
     // 擢升：2命共8.5，6命共20
     data: {
-      lunarBloom: ({ params }) => params.Columbina_best ? 49 : (params.Columbina_mid || params.Columbina_low) ? 40 : 0,
-      lunarCharged: ({ params }) => params.Columbina_best ? 49 : (params.Columbina_mid || params.Columbina_low) ? 40 : 0,
-      lunarCrystallize: ({ params }) => params.Columbina_best ? 49 : (params.Columbina_mid || params.Columbina_low) ? 40 : 0,
-      atkPlus: ({ params }) => params.Columbina_best || params.Columbina_mid ? 600 : 0,
-      defPlus: ({ params }) => params.Columbina_best || params.Columbina_mid ? 600 : 0,
-      mastery: ({ params }) => params.Columbina_best || params.Columbina_mid ? 210 : 0,
+      lunarBloom: ({ params }) => params.Columbina_lunarDmg ?? (params.Columbina_best ? 49 : (params.Columbina_mid || params.Columbina_low) ? 40 : 0),
+      lunarCharged: ({ params }) => params.Columbina_lunarDmg ?? (params.Columbina_best ? 49 : (params.Columbina_mid || params.Columbina_low) ? 40 : 0),
+      lunarCrystallize: ({ params }) => params.Columbina_lunarDmg ?? (params.Columbina_best ? 49 : (params.Columbina_mid || params.Columbina_low) ? 40 : 0),
+      atkPlus: ({ params }) => params.Columbina_atkPlus ?? (params.Columbina_best || params.Columbina_mid ? 600 : 0),
+      defPlus: ({ params }) => params.Columbina_defPlus ?? (params.Columbina_best || params.Columbina_mid ? 600 : 0),
+      mastery: ({ params }) => params.Columbina_mastery ?? (params.Columbina_best || params.Columbina_mid ? 210 : 0),
       cdmg: ({ params }) => params.Columbina_best ? 80 : 0,
       elevated: ({ params }) => params.Columbina_best ? 20 : params.Columbina_mid ? 8.5 : 0,
       fypct: 7
@@ -1068,10 +1118,10 @@ let TeamBuff = [
       a3Plus: LIMITED_PLUS.Illuga.plus,
       ePlus: LIMITED_PLUS.Illuga.plus,
       qPlus: LIMITED_PLUS.Illuga.plus,
-      defPlus: 200,
-      mastery: 80,
-      cpct: 10,
-      cdmg: 30
+      defPlus: ({ params }) => params.Illuga_defPlus ?? 200,
+      mastery: ({ params }) => params.Illuga_mastery ?? 80,
+      cpct: ({ params }) => params.Illuga_cpct ?? 10,
+      cdmg: ({ params }) => params.Illuga_cdmg ?? 30
     }
   },
   {
@@ -1091,16 +1141,14 @@ let TeamBuff = [
         // 非月兆角色无精通加成
         const moonsign = params.Moonsign || 0
         if (!moonsign) return 0
-        if (params.Linnea_best) return 225
-        if (params.Linnea_mid) return 200
-        return 175
+        return params.Linnea_mastery ?? (params.Linnea_best ? 225 : params.Linnea_mid ? 200 : 175)
       },
       fyplus: LIMITED_PLUS.Linnea.plus,
       cdmg: ({ params, element }) => (element === '水' || element === '岩') && (params.Linnea_best || params.Linnea_mid) ? 40 : 0,
       defPct: ({ params }) => params.Linnea_best ? 25 : 0,
       elevated: ({ params }) => params.Linnea_best ? 25 : 0,
-      dmg: ({ params, element }) => element === '岩' && (params.Linnea_best ? 40 : params.Linnea_mid ? 20 : 0),
-      lunarCrystallize: ({ params }) => params.Linnea_best ? 40 : params.Linnea_mid ? 20 : 0
+      dmg: ({ params, element }) => element === '岩' ? (params.Linnea_sigDmg ?? (params.Linnea_best ? 40 : params.Linnea_mid ? 20 : 0)) : 0,
+      lunarCrystallize: ({ params }) => params.Linnea_sigDmg ?? (params.Linnea_best ? 40 : params.Linnea_mid ? 20 : 0)
     }
   },
   {
@@ -1112,12 +1160,12 @@ let TeamBuff = [
     // 6命提供岩爆伤40
     // 终末精五精通加200，加攻击40%，精一精通加100，加攻击20%
     data: {
-      defPlus: 438.09,
+      defPlus: ({ params }) => params.Gorou_defPlus ?? 438.09,
       dmg: ({ element }) => (element === '岩') ? 15 : 0,
-      cdmg: ({ element }) => element === '岩' ? 40 : 0,
+      cdmg: ({ element, params }) => element === '岩' ? (params.Gorou_cdmg ?? 40) : 0,
       defPct: 25,
       atkPct: (ds) => getMutexPassiveValue('千年的大乐章', 'atkPct', 'Gorou', ds.params, ds),
-      mastery: ({ params }) => params.Gorou_best ? 200 : params.Gorou_mid ? 100 : 0
+      mastery: ({ params }) => params.Gorou_mastery ?? (params.Gorou_best ? 200 : params.Gorou_mid ? 100 : 0)
     }
   },
   {
@@ -1131,7 +1179,7 @@ let TeamBuff = [
     // 6命无视防御40
     // 专武：精五58增伤，精一26增伤
     data: {
-      atkPlus: ({ params }) => params.Nicole_best ? 1308 : params.Nicole_mid ? 1200 : 900,
+      atkPlus: ({ params }) => params.Nicole_eAtkPlus ?? (params.Nicole_best ? 1308 : params.Nicole_mid ? 1200 : 900),
       kx: ({ params }) => (params.Nicole_best || params.Nicole_mid) ? 25 : 0,
       aPlus: LIMITED_PLUS.Nicole.plus,
       a2Plus: LIMITED_PLUS.Nicole.plus,
@@ -1139,7 +1187,7 @@ let TeamBuff = [
       ePlus: LIMITED_PLUS.Nicole.plus,
       qPlus: LIMITED_PLUS.Nicole.plus,
       ignore: ({ params }) => params.Nicole_best ? 40 : 0,
-      dmg: ({ params }) => params.Nicole_best ? 58 : params.Nicole_mid ? 26 : 0
+      dmg: ({ params }) => params.Nicole_weaponDmg ?? (params.Nicole_best ? 58 : params.Nicole_mid ? 26 : 0)
     }
   },
   {
@@ -1166,10 +1214,10 @@ let TeamBuff = [
     // 6命队友获得25星烁擢升
     data: {
       fypct: 14,
-      stellarConduct: ({ params }) => (params.Odette_best || params.Odette_mid ? 90 : 60) + (params.Odette_best ? 31 : 0),
-      stellarVortex: ({ params }) => (params.Odette_best || params.Odette_mid ? 90 : 60) + (params.Odette_best ? 31 : 0),
-      starSwirlAnemo: ({ params }) => (params.Odette_best || params.Odette_mid ? 90 : 60) + (params.Odette_best ? 31 : 0),
-      starSwirlCryo: ({ params }) => (params.Odette_best || params.Odette_mid ? 90 : 60) + (params.Odette_best ? 31 : 0),
+      stellarConduct: ({ params }) => (params.Odette_best || params.Odette_mid ? 90 : 60) + (params.Odette_stellarDmg ?? (params.Odette_best ? 31 : 0)),
+      stellarVortex: ({ params }) => (params.Odette_best || params.Odette_mid ? 90 : 60) + (params.Odette_stellarDmg ?? (params.Odette_best ? 31 : 0)),
+      starSwirlAnemo: ({ params }) => (params.Odette_best || params.Odette_mid ? 90 : 60) + (params.Odette_stellarDmg ?? (params.Odette_best ? 31 : 0)),
+      starSwirlCryo: ({ params }) => (params.Odette_best || params.Odette_mid ? 90 : 60) + (params.Odette_stellarDmg ?? (params.Odette_best ? 31 : 0)),
       atkPct: ({ params }) => (params.Odette_mid || params.Odette_best) ? 42 : 0,
       kx: ({ params, element }) => ((params.Odette_mid || params.Odette_best) && ['冰', '雷', '风'].includes(element)) ? 20 : 0,
       elevated: ({ params }) => params.Odette_best ? 25 : 0
@@ -1180,11 +1228,11 @@ let TeamBuff = [
     title: '迪奥娜',
     // 6命Q领域内星烁增伤40，精通加200
     data: {
-      stellarConduct: 40,
-      starSwirlAnemo: 40,
-      starSwirlCryo: 40,
-      stellarVortex: 40,
-      mastery: 200
+      stellarConduct: ({ params }) => realConsOk(params, 'Diona', 6) ? 40 : 0,
+      starSwirlAnemo: ({ params }) => realConsOk(params, 'Diona', 6) ? 40 : 0,
+      starSwirlCryo: ({ params }) => realConsOk(params, 'Diona', 6) ? 40 : 0,
+      stellarVortex: ({ params }) => realConsOk(params, 'Diona', 6) ? 40 : 0,
+      mastery: ({ params }) => realConsOk(params, 'Diona', 6) ? 200 : 0
     }
   },
   {
@@ -1214,8 +1262,8 @@ let TeamBuff = [
     title: '北斗',
     // 6命降低敌人雷抗15，星超导降低冰抗15，精通加200
     data: {
-      kx: ({ element }) => (element === '冰' || element === '雷') ? 15 : 0,
-      mastery: 200
+      kx: ({ params, element }) => (element === '冰' || element === '雷') && realConsOk(params, 'BeiDou', 6) ? 15 : 0,
+      mastery: ({ params }) => realConsOk(params, 'BeiDou', 6) ? 200 : 0
     }
   },
   {
@@ -1226,8 +1274,9 @@ let TeamBuff = [
     // 6命2层猎者之准精通加100
     data: {
       stellarConduct: 20,
-      atkPct: 50.04,
-      mastery: 100
+      // 猎者之准只有6命能叠满2层，精通100也是6命效果
+      atkPct: ({ params }) => params.Alyosha_atkPct ?? (realConsOk(params, 'Alyosha', 6) ? 50.04 : 25.02),
+      mastery: ({ params }) => params.Alyosha_mastery ?? (realConsOk(params, 'Alyosha', 6) ? 100 : 0)
     }
   },
   {
@@ -1240,9 +1289,9 @@ let TeamBuff = [
     // 6命星扩散擢升25%、水冰增伤60%
     // 专武漩流颂歌：6万血即吃满，冻结或星扩散换提升额外75%，精五加攻84，精一加攻42
     data: {
-      kx: ({ params, element }) => (element === '水' || element === '冰') ? (params.Vodyanitsa_best ? 35.4 : 30) : element === '风' ? 35 : 0,
-      atkPct: ({ params }) => params.Vodyanitsa_best ? 84 : params.Vodyanitsa_mid ? 42 : 0,
-      atkPlus: ({ params }) => params.Vodyanitsa_best ? 640 : params.Vodyanitsa_mid ? 600 : 0,
+      kx: ({ params, element }) => (element === '水' || element === '冰') ? (params.Vodyanitsa_kx ?? (params.Vodyanitsa_best ? 35.4 : 30)) : element === '风' ? 35 : 0,
+      atkPct: ({ params }) => params.Vodyanitsa_atkPct ?? (params.Vodyanitsa_best ? 84 : params.Vodyanitsa_mid ? 42 : 0),
+      atkPlus: ({ params }) => params.Vodyanitsa_atkPlus ?? (params.Vodyanitsa_best ? 640 : params.Vodyanitsa_mid ? 600 : 0),
       fyplus: LIMITED_PLUS.Vodyanitsa.fyPlus,
       aPlus: LIMITED_PLUS.Vodyanitsa.plus,
       a2Plus: LIMITED_PLUS.Vodyanitsa.plus,
@@ -1269,12 +1318,14 @@ let TeamBuff = [
     data: {
       fypct: 14,
       mastery: ({ params }) => {
-        const stacks = (params.Mitya_best || params.Mitya_mid) ? 150 : 120
+        // 信标携带上限 C1 起 4→5 枚(全队精通 120→150)；无真实面板沿用高中配5枚/低配4枚预设
+        const stacks = (params.Mitya_c1 ?? (params.Mitya_best || params.Mitya_mid)) ? 150 : 120
         const c2 = (params.Mitya_best || params.Mitya_mid) ? (params.Mitya_overload ? 234 : 123) : 0
         return stacks + c2
       },
       kx: ({ params, element }) => (params.Mitya_best || params.Mitya_mid) && (element === '冰' || element === '雷') ? 20 : 0,
-      cdmg: ({ params }) => params.Mitya_best ? 40 : 0,
+      // 真实命座 Mitya_c1 门控
+      cdmg: ({ params }) => (params.Mitya_c1 ?? params.Mitya_best) ? 40 : 0,
       elevated: ({ params }) => params.Mitya_best ? 20 : 0
     }
   },
@@ -1286,11 +1337,11 @@ let TeamBuff = [
     // 6命：雷伤暴击率+10，星超导暴伤+40
     // 苍古 精五加攻40增伤32 精一加攻20增伤16
     data: {
-      mastery: 100,
+      mastery: ({ params }) => realConsOk(params, 'Valeriy', 2) ? 100 : 0,
       atkPct: (ds) => getMutexPassiveValue('千年的大乐章', 'atkPct', 'Valeriy', ds.params, ds),
-      dmg: ({ params }) => params.Valeriy_best ? 32 : params.Valeriy_mid ? 16 : 0,
-      cpct: ({ element }) => element === '雷' ? 10 : 0,
-      stellarConductCdmg: ({ element }) => element === '雷' ? 40 : 0,
+      dmg: ({ params }) => params.Valeriy_cangguDmg ?? (params.Valeriy_best ? 32 : params.Valeriy_mid ? 16 : 0),
+      cpct: ({ params, element }) => element === '雷' && realConsOk(params, 'Valeriy', 6) ? 10 : 0,
+      stellarConductCdmg: ({ params, element }) => element === '雷' && realConsOk(params, 'Valeriy', 6) ? 40 : 0,
       aPlus: LIMITED_PLUS.Valeriy.plus,
       a2Plus: LIMITED_PLUS.Valeriy.plus,
       a3Plus: LIMITED_PLUS.Valeriy.plus,
@@ -1313,23 +1364,39 @@ let TeamBuff = [
     // 2命：全队星烁暴伤+50、星烁擢升5%
     // 6命：星烁擢升10%
     data: {
-      cdmg: ({ params }) => (params.Anastasya_best ? 15.6 : 12) * ((params.Anastasya_mid || params.Anastasya_best) ? 4 : 2),
-      atkPct: ({ params, element }) => (params.Anastasya_mid || params.Anastasya_best)
-        ? (params.Anastasya_best ? 19.5 : 15) * (element === '冰' ? 4 : 3)
-        : 0,
-      mastery: ({ params, element }) => (params.Anastasya_mid || params.Anastasya_best) && element !== '冰'
-        ? (params.Anastasya_best ? 78 : 60)
-        : 0,
+      // 荣勋：1命起自份翻倍(2份→4份)并追加加攻/精通，4命每份×1.3(暴伤12→15.6、加攻15→19.5、精通60→78)；
+      // 真实面板按 Anastasya_c1/c2/c4/c6 精确门控，无面板沿用原档位预设
+      cdmg: ({ params }) => {
+        const c1 = params.Anastasya_c1 ?? (params.Anastasya_mid || params.Anastasya_best)
+        const c4 = params.Anastasya_c4 ?? params.Anastasya_best
+        return (c4 ? 15.6 : 12) * (c1 ? 4 : 2)
+      },
+      atkPct: ({ params, element }) => {
+        const c1 = params.Anastasya_c1 ?? (params.Anastasya_mid || params.Anastasya_best)
+        const c4 = params.Anastasya_c4 ?? params.Anastasya_best
+        return c1 ? (c4 ? 19.5 : 15) * (element === '冰' ? 4 : 3) : 0
+      },
+      mastery: ({ params, element }) => {
+        const c1 = params.Anastasya_c1 ?? (params.Anastasya_mid || params.Anastasya_best)
+        const c4 = params.Anastasya_c4 ?? params.Anastasya_best
+        return c1 && element !== '冰' ? (c4 ? 78 : 60) : 0
+      },
       fypct: ({ params, element }) => ['雷', '冰', '风'].includes(element) ? 14 + (params.Anastasya_starSwirl ? 10 : 0) : 0,
-      stellarConduct: ({ params }) => params.Anastasya_best ? 35.4 : 30,
-      stellarVortex: ({ params }) => params.Anastasya_best ? 35.4 : 30,
-      starSwirlAnemo: ({ params }) => params.Anastasya_best ? 35.4 : 30,
-      starSwirlCryo: ({ params }) => params.Anastasya_best ? 35.4 : 30,
-      stellarConductCdmg: ({ params }) => (params.Anastasya_mid || params.Anastasya_best) ? 50 : 0,
-      stellarVortexCdmg: ({ params }) => (params.Anastasya_mid || params.Anastasya_best) ? 50 : 0,
-      starSwirlAnemoCdmg: ({ params }) => (params.Anastasya_mid || params.Anastasya_best) ? 50 : 0,
-      starSwirlCryoCdmg: ({ params }) => (params.Anastasya_mid || params.Anastasya_best) ? 50 : 0,
-      elevated: ({ params }) => params.Anastasya_best ? 15 : (params.Anastasya_mid ? 5 : 0)
+      stellarConduct: ({ params }) => params.Anastasya_stellarDmg ?? (params.Anastasya_best ? 35.4 : 30),
+      stellarVortex: ({ params }) => params.Anastasya_stellarDmg ?? (params.Anastasya_best ? 35.4 : 30),
+      starSwirlAnemo: ({ params }) => params.Anastasya_stellarDmg ?? (params.Anastasya_best ? 35.4 : 30),
+      starSwirlCryo: ({ params }) => params.Anastasya_stellarDmg ?? (params.Anastasya_best ? 35.4 : 30),
+      // 2命星烁暴伤+50
+      stellarConductCdmg: ({ params }) => (params.Anastasya_c2 ?? (params.Anastasya_mid || params.Anastasya_best)) ? 50 : 0,
+      stellarVortexCdmg: ({ params }) => (params.Anastasya_c2 ?? (params.Anastasya_mid || params.Anastasya_best)) ? 50 : 0,
+      starSwirlAnemoCdmg: ({ params }) => (params.Anastasya_c2 ?? (params.Anastasya_mid || params.Anastasya_best)) ? 50 : 0,
+      starSwirlCryoCdmg: ({ params }) => (params.Anastasya_c2 ?? (params.Anastasya_mid || params.Anastasya_best)) ? 50 : 0,
+      // 慈爱擢升：2命5 + 6命10；best 预设假定 C6 给满15，真实面板按 c2/c6 拆分取档
+      elevated: ({ params }) => {
+        const c2 = params.Anastasya_c2 ?? (params.Anastasya_mid || params.Anastasya_best)
+        const c6 = params.Anastasya_c6 ?? params.Anastasya_best
+        return (c2 ? 5 : 0) + (c6 ? 10 : 0)
+      }
     }
   },
   {
@@ -1347,13 +1414,13 @@ let TeamBuff = [
       kx: ({ params, element }) => element === '雷'
         ? (params.Danica_noHuiying ? 15 : 30)
         : element === '冰' ? (params.Danica_noHuiying ? 0 : 30) : 0,
-      atkPlus: ({ params }) => {
+      atkPlus: ({ params }) => params.Danica_atkPlus ?? (() => {
         const atk = params.Danica_atk ?? ((params.Danica_best || params.Danica_mid) ? 4000 : 3000)
         const [pct, cap] = params.Danica_best ? [11.8, 472] : [10, 400]
         return Math.min(atk * pct / 100, cap) * ((params.Danica_best || params.Danica_mid) ? 2 : 1)
-      },
+      })(),
       fyplus: LIMITED_PLUS.Danica.fyPlus,
-      stellarConduct: ({ params }) => params.Danica_best ? Math.min((params.Danica_atk ?? 4000) / 1000 * 10, 40) : 0,
+      stellarConduct: ({ params }) => params.Danica_stellarConduct ?? (params.Danica_best ? Math.min((params.Danica_atk ?? 4000) / 1000 * 10, 40) : 0),
       elevated: ({ params }) => params.Danica_best ? 15 : 0
     }
   },
@@ -1373,9 +1440,9 @@ let TeamBuff = [
         (ds.params.qixuan_heyi !== false && (ds.params.pingmo_qixuan || !!QIXUAN_ALIGN[getEngName((ds.characterName || '').replace(/Pro$/, ''))]) ? 30 : 0),
       dmg: (ds) => Math.min(40, Math.round((ds.params.Pingmo_atk ?? ((ds.params.Pingmo_mid || ds.params.Pingmo_best) ? 3000 : 2500)) / 100 * 1.6 * 10) / 10) +
         getMutexPassiveValue('和声', 'dmg', 'Pingmo', ds.params, ds),
-      aPlus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? ((params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500), (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.6 : 1)) : 0,
-      a2Plus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? ((params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500), (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.6 : 1)) : 0,
-      a3Plus: ({ params }) => ((params.Pingmo_mid || params.Pingmo_best) || params.pingmo_qixuan) ? Math.round(Math.min(params.Pingmo_atk ?? ((params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500), (params.Pingmo_mid || params.Pingmo_best) ? 3000 : 2500) * (params.Pingmo_best ? 155.0 : 131.3) / 100 * ((params.Pingmo_mid || params.Pingmo_best) ? 1.6 : 1)) : 0,
+      aPlus: pingmoDichenPlus,
+      a2Plus: pingmoDichenPlus,
+      a3Plus: pingmoDichenPlus,
       enemyDef: ({ params }) => params.Pingmo_best ? 30 : 0,
       cdmg: ({ params }) => params.Pingmo_best ? 100 : 0
     }

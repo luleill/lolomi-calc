@@ -5,6 +5,9 @@ lolomicalc: true
 lolomiartis: true
 # 计算面板添加标配队友预设
 templateteam: false
+# 组队伤害使用本地对应UID真实队友面板数据buff
+# 无面板的队友沿用既有预设
+realtimeteam: false
 # 极限预设面板
 panelmodel: 1
 # 计算面板添加前后命座伤害提升对比

@@ -426,7 +426,8 @@ function insertStdTeamAtPosSync(details, mainCharName, team, artifact_normal, sh
     },
     params: (ctx) => ({
       ...teamConfig(tierCons[complement(ctx.cons)[slot]], team, artifact_normal).params,
-      ...(typeof extraParams === 'function' ? extraParams(ctx) : extraParams)
+      ...(typeof extraParams === 'function' ? extraParams(ctx) : extraParams),
+      _isTierCompare: true
     }),
     dmg: targetItem.dmg
   });

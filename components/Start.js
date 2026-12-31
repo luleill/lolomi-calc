@@ -13,6 +13,7 @@ import LlmDataIndex from '../llm-models/LlmDataIndex.js'
 import ProfileDmgLite from '../llm-models/ProfileDmgLite.js'
 import { patchMiaoDynamic } from '../llm-models/MiaoDynamicCompat.js'
 import { patchMiaoPanelFont } from './PanelFont.js'
+import ProBridge from './ProBridge.js'
 import fs from 'node:fs'
 
 const basePath = process.cwd()
@@ -32,6 +33,7 @@ const Start = {
     logger.mark('[lolomi-calc] 标配预设 - templateteam:', cfg.templateteam)
     logger.mark('[lolomi-calc] 命座对比 - conscompare:', cfg.conscompare)
     logger.mark('[lolomi-calc] 计算框架 - engineMode:', cfg.engineMode || 'auto')
+    logger.mark('[lolomi-calc] 真实队友 - realtimeteam:', cfg.realtimeteam)
 
     this.originalDmgRulePath = ProfileDmg.dmgRulePath
     this.originalCalcData = ProfileDmg.prototype.calcData
@@ -42,6 +44,7 @@ const Start = {
     this.setupRankBlacklist()
     this.setupDataSourceName()
     this.setupRuleGuard()
+    ProBridge.init()
     import('./WebPanel.js')
       .then(m => m.startWebPanel())
       .catch(e => {
@@ -77,10 +80,11 @@ const Start = {
       return { handled: false }
     }
     const charName = pd.char?.name || pd.profile?.name
+    const charId = pd.profile?.id
     try {
       // 等待数据注册写入完成，启动后首次计算可能早于写入
       const ready = await this.llmDataReady
-      if (!ready || !charName || !LlmDataIndex.hasCharDetail(charName)) {
+      if (!ready || (!charName && !charId) || !(LlmDataIndex.hasCharDetail(charName) || LlmDataIndex.hasCharDetail(charId))) {
         if (mode === 'lolomi') {
           logger.warn(logger.red(`[lolomi-calc] ${charName || '未知角色'} lolomi数据未收录`))
           return { handled: true, error: new Error('lolomi数据未收录') }
@@ -546,7 +550,8 @@ const Start = {
       
       logger.mark(`[lolomi-calc] ${characterName} ${currentCons}命 伤害对比完成`)
     } catch (error) {
-      logger.debug(`[lolomi-calc] 命座对比计算出错: ${error.message}`)
+      logger.mark(logger.red(`[lolomi-calc] ${characterName} 命座对比计算出错: ${error.message}`))
+      logger.mark(logger.red(`[lolomi-calc] ${characterName} 命座对比堆栈: ${error.stack}`))
     }
   },
 

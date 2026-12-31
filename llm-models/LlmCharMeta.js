@@ -36,7 +36,15 @@ let LlmCharMeta = {
       return detailCache[cacheKey]
     }
     try {
-      detailCache[cacheKey] = Data.readJSON(`${resPath}/character/${dirName}/data.json`, pluginName)
+      let detail = Data.readJSON(`${resPath}/character/${dirName}/data.json`, pluginName)
+      // 自有数据未覆盖该角色时，回退读取 miao-plugin 的角色天赋表
+      if (!detail?.talentData) {
+        try {
+          const miaoDetail = Data.readJSON(`resources/meta-gs/character/${dirName}/data.json`, 'miao')
+          if (miaoDetail?.talentData) detail = { ...(detail || {}), ...miaoDetail, talentData: miaoDetail.talentData }
+        } catch (e) {}
+      }
+      detailCache[cacheKey] = detail
     } catch (e) {
       return false
     }

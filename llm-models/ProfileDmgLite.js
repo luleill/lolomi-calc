@@ -9,6 +9,7 @@ import DmgAttr from '../llm-engine/DmgAttr.js'
 import DmgCalc from '../llm-engine/DmgCalc.js'
 import LlmMeta from './LlmMeta.js'
 import LlmCharMeta from './LlmCharMeta.js'
+import RealTeam from './RealTeam.js'
 
 const elemNameMap = {
   cryo: '冰', anemo: '风', geo: '岩', electro: '雷', dendro: '草', hydro: '水', pyro: '火'
@@ -83,6 +84,52 @@ export default class ProfileDmgLite {
   // 获取buff列表
   getBuffs (buffs, isolated = false) {
     return DmgBuffs.getBuffs(this.profile, buffs, this.game, isolated)
+  }
+
+  // 队友自计算：返回自身被动/命座/武器/圣遗物生效后的扁平属性表
+  // 规则或角色数据缺失时返回 null，回落简易计算
+  async calcSelfAttr () {
+    try {
+      const charCalcData = await this.getCalcRule()
+      if (!charCalcData) {
+        return null
+      }
+      let { buffs, defParams } = charCalcData
+      this.char.detail = LlmCharMeta.getDetail(this.char.name, this.isTraveler ? this.profile.elem : '')
+      if (!this.char.detail) {
+        return null
+      }
+      let talent = this.talent()
+      let meta = {
+        characterName: this.char?.name,
+        uid: this.profile.uid,
+        level: this.profile.level,
+        cons: this.profile.cons * 1,
+        talent,
+        trees: this.trees(),
+        weapon: this.profile.weapon
+      }
+      let { id, weapon, attr, artis } = this.profile
+      let originalAttr = DmgAttr.getAttr({ id, weapon, attr, char: this.char, game: this.game })
+      defParams = lodash.isFunction(defParams) ? defParams(meta) : defParams || {}
+      buffs = this.getBuffs(buffs)
+      const { attr: postAttr } = DmgAttr.calcAttr({ originalAttr, buffs, meta, artis, params: defParams || {}, game: this.game })
+      const flat = {}
+      for (const k of ['hp', 'atk', 'def', 'mastery', 'recharge', 'cpct', 'cdmg', 'dmg', 'heal']) {
+        const it = postAttr?.[k]
+        if (it && typeof it === 'object') {
+          flat[k] = Math.round(((it.base || 0) + (it.plus || 0) + (it.base || 0) * (it.pct || 0) / 100) * 10) / 10
+        } else if (typeof it === 'number') {
+          flat[k] = it
+        }
+      }
+      if (postAttr?.atk?.base != null) flat.atkBase = postAttr.atk.base
+      if (postAttr?.hp?.base != null) flat.hpBase = postAttr.hp.base
+      return Object.keys(flat).length ? flat : null
+    } catch (e) {
+      logger.debug(`[RealTeam] 队友自计算失败(${this.char?.name}): ${e.message}`)
+      return null
+    }
   }
 
   async getCalcRule () {
@@ -168,6 +215,32 @@ export default class ProfileDmgLite {
 
     let originalAttr = DmgAttr.getAttr({ id, weapon, attr, char: this.char, game })
 
+    // RealTeam：计算前一次性预载真实队友面板数据（未启用/无数据时为 null，走原有预设）
+    const realTeamCtx = await RealTeam.prepare(this.profile, this.char)
+
+    // RealTeam：仅在启用且有真实队友面板时扫组队条目，限定真实数值注入范围
+    if (realTeamCtx) {
+      const teamEngs = new Set()
+      const scanTeamParams = (p) => {
+        if (!p || typeof p !== 'object') return
+        for (const k of Object.keys(p)) {
+          const m = /_(best|mid|low)$/.exec(k)
+          if (m) teamEngs.add(k.slice(0, m.index))
+        }
+      }
+      scanTeamParams(defParams)
+      lodash.forEach(details, (d) => {
+        if (lodash.isFunction(d)) return
+        try {
+          scanTeamParams(lodash.isFunction(d?.params) ? d.params(meta) : d?.params)
+        } catch (e) {
+          logger.debug(`[RealTeam] 扫描组队条目参数失败(跳过该条): ${e.message}`)
+        }
+      })
+      realTeamCtx.teamEngs = teamEngs
+      await RealTeam.enrich(realTeamCtx)
+    }
+
     buffs = this.getBuffs(buffs, isolated)
 
     let { msg } = DmgAttr.calcAttr({ originalAttr, buffs, artis, meta, params: defParams || {}, game })
@@ -211,7 +284,11 @@ export default class ProfileDmgLite {
         return
       }
 
-      let params = lodash.merge({}, defParams, lodash.isFunction(detail?.params) ? detail?.params(meta) : detail?.params || {})
+      // RealTeam：组队条目参数富化（有真实队友面板用真实数据，无则保持预设）
+      let params = RealTeam.apply(
+        lodash.merge({}, defParams, lodash.isFunction(detail?.params) ? detail?.params(meta) : detail?.params || {}),
+        realTeamCtx
+      )
       let { attr, msg } = DmgAttr.calcAttr({ originalAttr, buffs, artis, meta, params, talent: detail.talent || '', game })
 
       let ds = lodash.merge({ talent }, DmgAttr.getDs(attr, meta, params))
@@ -227,9 +304,12 @@ export default class ProfileDmgLite {
         basicDmgRet = detail.dmg(ds, dmg)
         detail.userIdx = detailMap.length
         detailMap.push(detail)
+        let renderedTitle = typeof detail.title === 'function' ? detail.title(ds) : (detail.title || '')
+        // 三队友都是真实面板时去掉预设前缀，直接显示队伍名（对比条目保留原标签）
+        if (params._realTeam === 'all' && !params._isTierCompare) renderedTitle = renderedTitle.replace(/^(高配|中配|低配|标配)\s*/, '')
         ret.push({
           idx: detailSysIdx,
-          title: typeof detail.title === 'function' ? detail.title(ds) : detail.title,
+          title: renderedTitle,
           ...basicDmgRet
         })
       }
@@ -264,7 +344,11 @@ export default class ProfileDmgLite {
       let { attrMap } = LlmMeta.getMeta(game, 'arti')
 
       mainAttr = mainAttr.split(',')
-      let params = lodash.merge({}, defParams, lodash.isFunction(detail.params) ? detail.params(meta) : detail.params || {})
+      // RealTeam：伤害变换模式同样走真实队友参数富化
+      let params = RealTeam.apply(
+        lodash.merge({}, defParams, lodash.isFunction(detail.params) ? detail.params(meta) : detail.params || {}),
+        realTeamCtx
+      )
       let basicDmg = dmgDetail.basicRet
       lodash.forEach(mainAttr, (reduceAttr) => {
         dmgDetail.attr.push(attrMap[reduceAttr])
