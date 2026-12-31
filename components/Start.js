@@ -13,7 +13,6 @@ import LlmDataIndex from '../llm-models/LlmDataIndex.js'
 import ProfileDmgLite from '../llm-models/ProfileDmgLite.js'
 import { patchMiaoDynamic } from '../llm-models/MiaoDynamicCompat.js'
 import { patchMiaoPanelFont } from './PanelFont.js'
-import ProBridge from './ProBridge.js'
 import fs from 'node:fs'
 
 const basePath = process.cwd()
@@ -44,7 +43,15 @@ const Start = {
     this.setupRankBlacklist()
     this.setupDataSourceName()
     this.setupRuleGuard()
-    ProBridge.init()
+    import('./ProBridge.js')
+      .then(m => m.default.init())
+      .catch(e => {
+        if (e && e.code === 'ERR_MODULE_NOT_FOUND') {
+          logger.debug('[lolomi-calc] 未部署Pro桥接，跳过')
+        } else {
+          logger.warn(`[lolomi-calc] ProBridge 启动失败: ${e?.message || e}`)
+        }
+      })
     import('./WebPanel.js')
       .then(m => m.startWebPanel())
       .catch(e => {
