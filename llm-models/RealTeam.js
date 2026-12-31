@@ -368,6 +368,7 @@ const profileCache = new Map()
  *  1. 精确推导（NUMERIC_DERIVERS，实际面板×实际天赋表）
  *  2. 命座档位 / 圣遗物套装 / 武器精炼（apply 注入）
  *  未命中实际面板 → 沿用原有高/中/低配预设
+ *  档位对比条目（_isTierCompare）→ 预设标配与实际面板条目并存
  *  队友武器增益、buff 后续在 teambuffs.js 原生补充
  * */
 
@@ -687,6 +688,8 @@ const prepare = async (mainProfile = {}, mainChar = null) => {
 const apply = (params, ctx) => {
   try {
     if (!ctx || !params || typeof params !== 'object') return params
+    // 标配开关插入的档位对比条目保持纯预设队友
+    if (params._isTierCompare) return params
 
     const teamKeys = Object.keys(params).filter(k => /_(best|mid|low)$/.test(k))
     if (teamKeys.length === 0) return params
