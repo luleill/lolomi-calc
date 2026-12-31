@@ -28,10 +28,11 @@ sort: 各级数值含义及分类规则
 10 最终计算区，直接影响具体伤害乘区，可以视作在dmgCalc.js中，实际上没有sort: 10这种情况
 */
 let DmgBuffs = {
-  getBuffs (profile, buffs = [], game = 'gs') {
+  getBuffs (profile, buffs = [], game = 'gs', isolated = false) {
     let weaponBuffs = DmgBuffs.getWeaponBuffs(profile.weapon, game)
     let artisBuffs = DmgBuffs.getArtisBuffs(profile.artis, game)
     buffs = lodash.concat(buffs, weaponBuffs, artisBuffs)
+    if (isolated) buffs = lodash.cloneDeep(buffs)
     let mKey = {
       vaporize: '蒸发',
       melt: '融化',
