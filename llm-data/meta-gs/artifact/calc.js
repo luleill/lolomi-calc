@@ -26,7 +26,7 @@ const attr = function (key, val, elem = '', unit = '%') {
 }
 
 // 启玄名单
-const QIXUAN_NAMES = ['胡桃', '魈', '甘雨', '刻晴', '烟绯', '重云', '夜兰', '申鹤', '闲云', '钟离', '萍末']
+const QIXUAN_NAMES = ['胡桃', '魈', '甘雨', '刻晴', '烟绯', '重云', '夜兰', '申鹤', '闲云', '钟离', '萍末', '青枰']
 
 const buffs = {
 
@@ -579,7 +579,7 @@ const buffs = {
   穹境示现之夜: {
     2: attr('mastery', 80),
     4: {
-      title: '依据队伍的月兆与月辉明光效果，暴击率提升[cpct]%,月曜反应造成的伤害提升[lunarBloom]%',
+      title: '依据队伍的月兆与月辉明光效果，暴击率提升[cpct]%，月曜反应造成的伤害提升[lunarBloom]%',
       data: {
         cpct: ({ params }) => Math.min(((params.Moonsign || 0) * 15), 30),
         lunarCharged: ({ params }) => (params["月辉明光"] || 1) * 10,
@@ -592,7 +592,7 @@ const buffs = {
   纺月的夜歌: {
     2: attr('recharge', 20),
     4: {
-      title: '依据队伍的月兆与月辉明光效果，元素精通提升[mastery],月曜反应造成的伤害提升[lunarBloom]%',
+      title: '依据队伍的月兆与月辉明光效果，元素精通提升[mastery]，月曜反应造成的伤害提升[lunarBloom]%',
       data: {
         mastery: ({ params }) => Math.min(((params.Moonsign || 0) * 60), 120),
         lunarCharged: ({ params }) => (params["月辉明光"] || 1) * 10,
@@ -693,7 +693,7 @@ const buffs = {
       data: {
         eDmg: 25,
         qDmg: 25,
-        dmg: ({ characterName }) => QIXUAN_NAMES.includes(characterName) ? 30 : 0
+        dmg: ({ characterName }) => QIXUAN_NAMES.includes((characterName || '').replace(/Pro$/, '')) ? 30 : 0
       }
     }
   }

@@ -14,6 +14,22 @@ const pluginName = 'lolomi-calc'
 const resPath = 'llm-data/meta-gs'
 const pluginRoot = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
 
+// 兼容测试期间圣遗物部位旧名
+const LEGACY_ARTI_ALIAS = {
+  // 肇史之遗
+  恩典之华: '肇史之遗花',
+  承命之翎: '肇史之遗羽',
+  含信之晷: '肇史之遗沙',
+  坚贞之盏: '肇史之遗杯',
+  公义之冕: '肇史之遗冠',
+  // 遥天奉翠华引
+  尘露一捻: '遥天奉翠华引花',
+  清溪拾羽: '遥天奉翠华引羽',
+  玉漏眠迟: '遥天奉翠华引沙',
+  韶景倾杯: '遥天奉翠华引杯',
+  晴云选冠: '遥天奉翠华引冠'
+}
+
 let LlmDataIndex = {
   /**
    * 角色，武器，圣遗物 数据加载
@@ -387,6 +403,7 @@ let LlmDataIndex = {
     setMeta.addAbbr(setAbbr)
     setMeta.addAlias(setAlias)
     setMeta.addAlias(setIds)
+    artiMeta.addAlias(LEGACY_ARTI_ALIAS)
     artiMeta.addMeta({
       mainAttr, subAttr, attrMap, attrNameMap, mainIdMap, attrIdMap,
       artiBuffs: calc,
@@ -443,6 +460,7 @@ let LlmDataIndex = {
     miaoSet.addAbbr(setAbbr)
     miaoSet.addAlias(setAlias)
     miaoSet.addAlias(setIds)
+    miaoArti.addAlias(LEGACY_ARTI_ALIAS)
 
     let miaoSetCfg = miaoSet.getMeta()
     miaoSet.addMeta({
